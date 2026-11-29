@@ -143,11 +143,13 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
 
       {note && (
         <aside className="announcement" aria-label="הודעה מליאור">
-          <span className="announcement-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
-          </span>
           <span>
-            <span className="announcement-from">הודעה מליאור</span>
+            <span className="announcement-from">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4.5 19.5C4.5 11 10 5 19.5 4.5 19 14 13 19.5 4.5 19.5z" /><path d="M4.5 19.5L13 11" />
+              </svg>
+              הודעה מליאור
+            </span>
             <span className="announcement-text">{note}</span>
           </span>
         </aside>

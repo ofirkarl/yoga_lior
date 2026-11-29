@@ -969,3 +969,5 @@ strong, b { font-weight: 700; }
 .announcement-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--strap); color: #fff; }
 .announcement-from { display: block; font-size: var(--t-meta, .8125rem); font-weight: 500; color: var(--strap-deep); margin-bottom: 2px; }
 .announcement-text { display: block; white-space: pre-line; line-height: 1.5; color: var(--ink); font-weight: 500; }
+.announcement { padding: 12px 16px 14px; }
+.announcement-from { display: flex; align-items: center; gap: 6px; letter-spacing: .01em; }
