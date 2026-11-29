@@ -706,4 +706,60 @@ reset role;
 select t.ok((select status = 'cancelled' and entries_left = 0 from entitlements where id = :'rent'), 'הכרטיסייה אופסה ובוטלה');
 select t.ok((select details->>'reason' = 'כרטיסיית בדיקה' from audit_log where action = 'reset_entitlement' order by created_at desc limit 1), 'האיפוס והסיבה נרשמו ביומן');
 
+-- ===== מדף ושיעורים: עריכה, סדנה עם כרטיס =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.fails($q$select admin_save_product(null, '{"name":"x","kind":"single","price_ils":1,"validity_days":1}')$q$, 'admin_only', 'מתאמנת לא עורכת מוצרים');
+select t.fails($q$select admin_set_announcement('שלום', null)$q$, 'admin_only', 'מתאמנת לא כותבת הודעה מיוחדת');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_save_session(null, jsonb_build_object('title', 'סדנת נשימה', 'kind', 'workshop',
+  'starts_at', (now() + interval '10 days')::text, 'duration_min', 120, 'min_participants', 2, 'max_participants', 10,
+  'zoom_url', 'https://zoom.us/j/1'))).id as ws \gset
+select (admin_save_product(null, jsonb_build_object('name', 'כרטיס לסדנת נשימה', 'kind', 'single', 'price_ils', 120,
+  'entries', 1, 'validity_days', 1, 'session_id', :'ws', 'description', 'סדנה של שעתיים'))).id as wp \gset
+select t.ok(admin_get_zoom_url(:'ws') = 'https://zoom.us/j/1', 'קישור הזום של הסדנה נשמר');
+select t.fails($q$select admin_save_product(null, '{"name":"x","kind":"single","price_ils":-5,"validity_days":1}')$q$, 'invalid_input', 'מחיר שלילי נדחה');
+select admin_set_announcement('  הסטודיו סגור בחנוכה  ', current_date + 7);
+reset role;
+select t.ok((select announcement = 'הסטודיו סגור בחנוכה' from settings), 'ההודעה המיוחדת נשמרה');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok(exists (select 1 from shop_products() where id = :'wp' and session_id = :'ws'), 'הכרטיס לסדנה מופיע במדף');
+select t.fails(format('select book_class(%L)', :'ws'), 'workshop_ticket_required', 'בלי כרטיס אי אפשר להירשם לסדנה, גם עם כרטיסייה');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_record_payment('00000000-0000-0000-0000-0000000000d1', :'wp', 'cash', 120)).id as wt \gset
+reset role;
+select t.ok((select session_id = :'ws' and valid_until >= (now() + interval '10 days')::date from entitlements where id = :'wt'),
+  'הכרטיס קשור לסדנה ותקף עד יום הסדנה');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select book_class(:'ws');
+reset role;
+select t.ok((select entitlement_id = :'wt' from bookings where session_id = :'ws' and user_id = '00000000-0000-0000-0000-0000000000d1'),
+  'ההרשמה לסדנה ירדה מהכרטיס של הסדנה');
+select t.ok((select (pick_entitlement('00000000-0000-0000-0000-0000000000d1', 'studio', current_date + 10)).session_id is null),
+  'כרטיס לסדנה לא משמש לשיעור רגיל');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.fails(format('select admin_delete_session(%L)', :'ws'), 'session_in_use', 'סדנה שנמכרו לה כרטיסים לא נמחקת');
+select t.fails(format('select admin_delete_product(%L)', :'wp'), 'product_in_use', 'מוצר שנמכר לא נמחק, רק יורד מהמדף');
+select admin_save_product(:'wp', jsonb_build_object('name', 'כרטיס לסדנת נשימה', 'kind', 'single', 'price_ils', 130,
+  'entries', 1, 'validity_days', 1, 'session_id', :'ws', 'active', false));
+reset role;
+select t.ok((select price_ils = 130 and not active from products where id = :'wp'), 'ליאור משנה מחיר ומורידה מוצר מהמדף');
+
+-- שיעור קבוע: שינוי שעה בונה מחדש את המופעים העתידיים, בלי כפילויות
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_save_template(null, jsonb_build_object('title', 'ערב רך', 'weekday', extract(dow from current_date + 3)::int,
+  'start_time', '19:00', 'duration_min', 60, 'min_participants', 2, 'max_participants', 8)))->>'id' as tp \gset
+select admin_save_template(:'tp', jsonb_build_object('title', 'ערב רך', 'weekday', extract(dow from current_date + 3)::int,
+  'start_time', '20:15', 'duration_min', 60, 'min_participants', 2, 'max_participants', 8));
+reset role;
+select t.ok((select count(*) from class_sessions where template_id = :'tp') between 4 and 6, 'נפתחו מופעים לחודש הקרוב');
+select t.ok(not exists (select 1 from class_sessions where template_id = :'tp'
+  and (starts_at at time zone 'Asia/Jerusalem')::time <> '20:15'), 'כל המופעים עברו לשעה החדשה');
+select t.ok(not exists (select template_day from class_sessions where template_id = :'tp' group by 1 having count(*) > 1), 'אין שני מופעים באותו יום');
+
 \echo 'כל הבדיקות עברו'

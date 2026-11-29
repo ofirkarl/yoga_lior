@@ -58,6 +58,9 @@ export interface ShopProduct {
   validity_days: number;
   available: boolean;
   pending_order: string | null;
+  description?: string | null;
+  session_id?: string | null;
+  session_starts_at?: string | null;
 }
 
 export interface Order {
@@ -144,6 +147,58 @@ export interface Product {
   active: boolean;
 }
 
+/** מוצר במדף, כפי שליאור עורכת אותו */
+export interface ShelfProduct extends Product {
+  once_per_user: boolean;
+  sort_order: number;
+  description: string | null;
+  /** כרטיס לסדנה: השיעור שהכרטיס פותח */
+  session_id: string | null;
+}
+
+export interface ProductInput {
+  name: string;
+  kind: Product["kind"];
+  mode: AttendMode;
+  price_ils: number;
+  entries: number | null;
+  validity_days: number;
+  once_per_user: boolean;
+  active: boolean;
+  description: string;
+  session_id: string | null;
+}
+
+export interface ClassTemplate {
+  id: string;
+  title: string;
+  weekday: number;
+  start_time: string;
+  duration_min: number;
+  min_participants: number;
+  max_participants: number;
+  zoom_enabled: boolean;
+  active: boolean;
+}
+
+export type TemplateInput = Omit<ClassTemplate, "id">;
+
+export interface SessionInput {
+  title: string;
+  kind: "regular" | "workshop";
+  starts_at: string;
+  duration_min: number;
+  min_participants: number;
+  max_participants: number;
+  zoom_enabled: boolean;
+  zoom_url?: string;
+}
+
+export interface Announcement {
+  text: string | null;
+  until: string | null;
+}
+
 export interface DashboardSession {
   session_id: string;
   title: string;
@@ -191,6 +246,9 @@ export interface Member extends Profile {
 export interface AdminSession {
   id: string;
   title: string;
+  kind?: "regular" | "workshop" | "private";
+  template_id?: string | null;
+  zoom_enabled?: boolean;
   starts_at: string;
   duration_min: number;
   status: "scheduled" | "cancelled";

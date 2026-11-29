@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { timeAgo } from "../lib/format";
-import { Sheet, useAsk, useToast } from "../components/ui";
+import { Sheet, useAsk, useToast, Collapse } from "../components/ui";
 import { backupScript } from "./backupScript";
 
 /** כרטיס בחדר הבקרה: מצב הגיבוי השבועי, והגדרה שלו בפעם הראשונה */
@@ -63,8 +63,7 @@ export function BackupCard() {
   const stale = last !== null && Date.now() - new Date(last).getTime() > 9 * 86_400_000;
 
   return (
-    <section aria-labelledby="backup">
-      <div className="section-title"><h2 id="backup">גיבוי שבועי לדרייב</h2></div>
+    <Collapse id="backup" title="גיבוי שבועי לדרייב">
       <div className="card stack">
         {last === null ? (
           <p style={{ margin: 0 }}>עוד לא הוגדר. הגדרה של כמה דקות, פעם אחת, ומאז כל הנתונים נשמרים אוטומטית בדרייב שלך כל שבוע.</p>
@@ -111,6 +110,6 @@ export function BackupCard() {
           )}
         </div>
       </Sheet>
-    </section>
+    </Collapse>
   );
 }

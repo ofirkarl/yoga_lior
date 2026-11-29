@@ -232,6 +232,28 @@ export const api = {
   async listMembers(): Promise<Member[]> { await wait(); return members.map((m) => ({ ...m })); },
   async setMemberStatus(id: string, st: "pending" | "active" | "blocked") { await wait(); const m = members.find((x) => x.id === id); if (m) m.status = st; },
   async listProducts(): Promise<Product[]> { return products; },
+  async listShelf() {
+    await wait();
+    return products.map((p, i) => ({ ...p, once_per_user: p.kind === "trial", sort_order: i, description: i === 3 ? "הכי משתלם למי שמגיעה פעמיים בשבוע" : null, session_id: null }));
+  },
+  async saveProduct() { await wait(); },
+  async reorderProducts() {},
+  async deleteProduct() { await wait(); throw new Error("product_in_use"); },
+  async listTemplates() {
+    await wait();
+    return [
+      { id: "t1", title: "מתחילים", weekday: 0, start_time: "09:30", duration_min: 75, min_participants: 3, max_participants: 8, zoom_enabled: true, active: true },
+      { id: "t2", title: "רמה 2", weekday: 2, start_time: "19:00", duration_min: 75, min_participants: 3, max_participants: 8, zoom_enabled: true, active: true },
+      { id: "t3", title: "יוגה רכה", weekday: 4, start_time: "18:00", duration_min: 60, min_participants: 2, max_participants: 8, zoom_enabled: false, active: false },
+    ];
+  },
+  async saveTemplate() { await wait(); return { removed: 4, kept: 1, created: 4 }; },
+  async saveSession() { await wait(); return "new"; },
+  async deleteSession() { await wait(); },
+  async getSessionZoomUrl() { return ""; },
+  async listUpcomingSessions() { await wait(); return sessions.map((x) => ({ id: x.session_id, title: x.title, starts_at: x.starts_at, kind: x.kind })); },
+  async getAnnouncement() { return { text: "בשבוע הבא אין שיעור ביום שלישי. נתראה ברביעי 🙂", until: null }; },
+  async setAnnouncement() { await wait(); },
   async recordPayment(_p: unknown) { await wait(); },
   async adjustEntitlement() { await wait(); },
   async getHealthDeclaration() {

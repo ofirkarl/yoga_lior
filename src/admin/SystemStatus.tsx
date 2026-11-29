@@ -1,3 +1,4 @@
+import { Collapse } from "../components/ui";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/format";
@@ -68,8 +69,7 @@ export function SystemStatus() {
   const label: Record<Mark, string> = { done: "פועל", todo: "להגדרה", wait: "ממתין" };
 
   return (
-    <section aria-labelledby="sys-status">
-      <div className="section-title"><h2 id="sys-status">מצב המערכת</h2></div>
+    <Collapse id="sys-status" title="מצב המערכת">
       <ul className="card status-list">
         {rows.map((r) => (
           <li key={r.name}>
@@ -81,6 +81,6 @@ export function SystemStatus() {
           </li>
         ))}
       </ul>
-    </section>
+    </Collapse>
   );
 }

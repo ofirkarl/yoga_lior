@@ -4,7 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
-  ClassRules, HealthRecord, OnlinePayments,
+  ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
 
@@ -322,11 +322,75 @@ export const api = {
     must(await supabase.rpc("admin_request_health_refill", { p_user: userId }));
   },
 
+  // ---------- מדף ----------
+  async listShelf(): Promise<ShelfProduct[]> {
+    const rows = must(
+      await supabase.from("products")
+        .select("id, name, kind, mode, price_ils, entries, validity_days, active, once_per_user, sort_order, description, session_id")
+        .eq("is_system", false).order("sort_order").order("price_ils"),
+    ) as ShelfProduct[];
+    return rows.map((p) => ({ ...p, price_ils: Number(p.price_ils) }));
+  },
+
+  async saveProduct(id: string | null, p: ProductInput): Promise<void> {
+    must(await supabase.rpc("admin_save_product", { p_id: id, p }));
+  },
+
+  async reorderProducts(ids: string[]): Promise<void> {
+    must(await supabase.rpc("admin_reorder_products", { p_ids: ids }));
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_product", { p_id: id }));
+  },
+
+  // ---------- שיעורים קבועים ושיעור בודד ----------
+  async listTemplates(): Promise<ClassTemplate[]> {
+    return (must(await supabase.rpc("admin_list_templates")) as ClassTemplate[])
+      .map((t) => ({ ...t, start_time: t.start_time.slice(0, 5) }));
+  },
+
+  async saveTemplate(id: string | null, t: TemplateInput): Promise<{ removed: number; kept: number; created: number }> {
+    return must(await supabase.rpc("admin_save_template", { p_id: id, p: t })) as { removed: number; kept: number; created: number };
+  },
+
+  async saveSession(id: string | null, s: SessionInput): Promise<string> {
+    const row = must(await supabase.rpc("admin_save_session", { p_id: id, p: s })) as { id: string };
+    return row.id;
+  },
+
+  async deleteSession(id: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_session", { p_id: id }));
+  },
+
+  async getSessionZoomUrl(id: string): Promise<string> {
+    return (must(await supabase.rpc("admin_get_zoom_url", { p_id: id })) as string | null) ?? "";
+  },
+
+  /** שיעורים עתידיים שאפשר לקשר אליהם כרטיס לסדנה */
+  async listUpcomingSessions(): Promise<{ id: string; title: string; starts_at: string; kind: string }[]> {
+    return must(
+      await supabase.from("class_sessions").select("id, title, starts_at, kind")
+        .eq("status", "scheduled").gt("starts_at", new Date().toISOString())
+        .order("starts_at").limit(120),
+    ) as { id: string; title: string; starts_at: string; kind: string }[];
+  },
+
+  // ---------- הודעה מיוחדת ----------
+  async getAnnouncement(): Promise<Announcement> {
+    const r = must(await supabase.from("settings").select("announcement, announcement_until").single()) as { announcement: string | null; announcement_until: string | null };
+    return { text: r.announcement, until: r.announcement_until };
+  },
+
+  async setAnnouncement(a: Announcement): Promise<void> {
+    must(await supabase.rpc("admin_set_announcement", { p_text: a.text ?? "", p_until: a.until || null }));
+  },
+
   async getAdminSessions(from: Date, to: Date): Promise<AdminSession[]> {
     return must(
       await supabase
         .from("class_sessions")
-        .select("id, title, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
+        .select("id, title, kind, template_id, zoom_enabled, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
         .gte("starts_at", from.toISOString())
         .lt("starts_at", to.toISOString())
         .order("starts_at"),

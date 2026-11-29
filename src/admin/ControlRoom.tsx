@@ -5,14 +5,14 @@ import {
   formatDate, formatDeadline, formatMoney, formatMonth, formatShortWhen, METHOD_LABEL, timeAgo,
 } from "../lib/format";
 import type { ActivityItem, Dashboard, DashboardSession } from "../lib/types";
-import { Loading } from "../components/ui";
+import { Collapse, Loading } from "../components/ui";
 import { PushCard } from "./PushCard";
 import { PendingOrders } from "./PendingOrders";
 import { BackupCard } from "./BackupCard";
 import { SystemStatus } from "./SystemStatus";
 import { takeReturnParam } from "../lib/returnParams";
 
-export type AdminTab = "room" | "members" | "classes";
+export type AdminTab = "room" | "members" | "classes" | "shop";
 
 function greeting(): string {
   const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false }).format(new Date()));
@@ -107,6 +107,19 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         <p>חדר הבקרה של הסטודיו</p>
       </div>
 
+      {/* מספרים */}
+      <section aria-labelledby="kpis">
+        <h2 id="kpis" className="visually-hidden">מספרים עיקריים</h2>
+        <div className="kpi-grid">
+          <Kpi value={String(k.active_members)} label="מתאמנים פעילים" onClick={() => go("members")} />
+          <Kpi value={String(k.pending_members)} label="ממתינות לאישור" alert={k.pending_members > 0} onClick={() => go("members")} />
+          <Kpi value={String(k.active_cards)} label="כרטיסיות בתוקף" />
+          <Kpi value={formatMoney(k.revenue_month)} label="הכנסות החודש" />
+          <Kpi value={String(k.visits_month)} label="כניסות החודש" />
+          <Kpi value={String(k.classes_week)} label="שיעורים בשבוע הקרוב" onClick={() => go("classes")} />
+        </div>
+      </section>
+
       {testState === "waiting" && <p className="notice notice--info" role="status">תשלום הבדיקה עבר. מחכים לאישור ממורנינג…</p>}
       {testState === "paid" && <p className="notice notice--ok" role="status">הבדיקה הצליחה: מורנינג אישרה את התשלום והפיקה מסמך. אפשר להפעיל תשלום באפליקציה בהגדרות.</p>}
       {testState === "slow" && <p className="notice notice--error" role="alert">התשלום עבר, אבל האישור ממורנינג לא הגיע תוך דקה וחצי. כדאי לבדוק במורנינג שהמסמך הופק, ולספר לאופיר.</p>}
@@ -155,38 +168,21 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
 
       <PendingOrders onChanged={load} />
 
-      {/* מספרים */}
-      <section aria-labelledby="kpis">
-        <h2 id="kpis" className="visually-hidden">מספרים עיקריים</h2>
-        <div className="kpi-grid">
-          <Kpi value={String(k.active_members)} label="מתאמנים פעילים" onClick={() => go("members")} />
-          <Kpi value={String(k.pending_members)} label="ממתינות לאישור" alert={k.pending_members > 0} onClick={() => go("members")} />
-          <Kpi value={String(k.active_cards)} label="כרטיסיות בתוקף" />
-          <Kpi value={formatMoney(k.revenue_month)} label="הכנסות החודש" />
-          <Kpi value={String(k.visits_month)} label="כניסות החודש" />
-          <Kpi value={String(k.classes_week)} label="שיעורים בשבוע הקרוב" onClick={() => go("classes")} />
-        </div>
-      </section>
-
       {/* השבוע הקרוב */}
-      <section aria-labelledby="week">
-        <div className="section-title">
-          <h2 id="week">השבוע הקרוב</h2>
-          <button type="button" className="link-btn" onClick={() => go("classes")}>לכל השיעורים</button>
-        </div>
+      <Collapse id="cr-week" title="השבוע הקרוב" meta={`${d.upcoming.filter((s) => s.status === "scheduled").length} שיעורים`} defaultOpen>
         <div className="card">
           {d.upcoming.length === 0 ? (
             <p className="empty">אין שיעורים בשבוע הקרוב.</p>
           ) : (
             <ul className="row-list">{d.upcoming.map((s) => <WeekRow key={s.session_id} s={s} />)}</ul>
           )}
+          <button type="button" className="link-btn" onClick={() => go("classes")}>לכל השיעורים</button>
         </div>
-      </section>
+      </Collapse>
 
       {/* כרטיסיות שנגמרות */}
       {d.expiring.length > 0 && (
-        <section aria-labelledby="exp">
-          <div className="section-title"><h2 id="exp">כרטיסיות שעומדות להיגמר</h2></div>
+        <Collapse id="cr-exp" title="כרטיסיות שעומדות להיגמר" meta={String(d.expiring.length)}>
           <div className="card">
             <ul className="row-list">
               {d.expiring.map((e) => (
@@ -202,12 +198,11 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
               ))}
             </ul>
           </div>
-        </section>
+        </Collapse>
       )}
 
       {/* הכנסות */}
-      <section aria-labelledby="rev">
-        <div className="section-title"><h2 id="rev">הכנסות</h2></div>
+      <Collapse id="cr-rev" title="הכנסות" meta={`החודש ${formatMoney(k.revenue_month)}`}>
         <div className="card">
           <RevenueBars months={d.revenue_months} />
           {d.revenue_by_method.length > 0 && (
@@ -216,11 +211,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
             </p>
           )}
         </div>
-      </section>
+      </Collapse>
 
       {/* פעילות */}
-      <section aria-labelledby="act">
-        <div className="section-title"><h2 id="act">פעילות אחרונה</h2></div>
+      <Collapse id="cr-act" title="פעילות אחרונה">
         <div className="card">
           {d.activity.length === 0 ? (
             <p className="empty">עוד אין פעילות.</p>
@@ -228,7 +222,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
             <ul className="feed">{d.activity.map((a, i) => <FeedItem key={i} a={a} />)}</ul>
           )}
         </div>
-      </section>
+      </Collapse>
       <PushCard />
 
       <SystemStatus />

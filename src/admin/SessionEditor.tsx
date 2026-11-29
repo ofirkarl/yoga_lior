@@ -1,0 +1,168 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { api } from "../lib/api";
+import { errorMessage } from "../lib/errors";
+import { dayKey, formatTime } from "../lib/format";
+import type { AdminSession, SessionInput } from "../lib/types";
+import { Field, Sheet, useAsk, useToast } from "../components/ui";
+
+const DURATIONS = [45, 60, 75, 90, 120, 150, 180, 240];
+
+interface Draft {
+  title: string;
+  kind: "regular" | "workshop";
+  date: string;
+  time: string;
+  duration: number;
+  min: number;
+  max: number;
+  zoom: boolean;
+  zoomUrl: string;
+}
+
+function blank(): Draft {
+  return {
+    title: "", kind: "workshop", date: dayKey(new Date(Date.now() + 7 * 86_400_000).toISOString()), time: "18:00",
+    duration: 120, min: 3, max: 8, zoom: false, zoomUrl: "",
+  };
+}
+
+function fromSession(s: AdminSession): Draft {
+  return {
+    title: s.title, kind: s.kind === "workshop" ? "workshop" : "regular", date: dayKey(s.starts_at), time: formatTime(s.starts_at),
+    duration: s.duration_min, min: s.min_participants, max: s.max_participants, zoom: !!s.zoom_enabled, zoomUrl: "",
+  };
+}
+
+/** עריכת שיעור בודד, או יצירת שיעור חד-פעמי / סדנה */
+export function SessionEditor({ session, open, onClose, onSaved }: {
+  session: AdminSession | null; open: boolean; onClose: () => void; onSaved: () => void;
+}) {
+  const toast = useToast();
+  const ask = useAsk();
+  const [d, setD] = useState<Draft>(blank);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (session) {
+      setD(fromSession(session));
+      api.getSessionZoomUrl(session.id).then((u) => setD((x) => ({ ...x, zoomUrl: u }))).catch(() => {});
+    } else {
+      setD(blank());
+    }
+  }, [open, session]);
+
+  const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const booked = session ? session.bookings.filter((b) => b.status === "booked" && b.mode === "studio").length : 0;
+  const anyBookings = session ? session.bookings.length > 0 : false;
+  const urlOk = !d.zoomUrl.trim() || /^https:\/\//.test(d.zoomUrl.trim());
+  const valid = d.title.trim().length >= 2 && !!d.date && /^\d{2}:\d{2}$/.test(d.time) && d.max >= d.min && d.max >= Math.max(1, booked) && urlOk;
+  const moved = session && (dayKey(session.starts_at) !== d.date || formatTime(session.starts_at) !== d.time);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    if (moved && anyBookings && !(await ask({
+      title: "שינוי מועד לשיעור עם נרשמים",
+      message: "ההרשמות נשמרות במועד החדש. כדאי לעדכן את הנרשמים בוואטסאפ, כי הם לא מקבלים הודעה אוטומטית על שינוי שעה.",
+      confirm: "שמירת המועד החדש",
+    }))) return;
+    const input: SessionInput = {
+      title: d.title.trim(), kind: d.kind, starts_at: `${d.date} ${d.time}:00 Asia/Jerusalem`,
+      duration_min: d.duration, min_participants: d.min, max_participants: d.max, zoom_enabled: d.zoom,
+      zoom_url: d.zoom ? d.zoomUrl.trim() : "",
+    };
+    setBusy(true);
+    try {
+      await api.saveSession(session?.id ?? null, input);
+      toast(session ? "השיעור עודכן." : d.kind === "workshop" ? "הסדנה נוספה ללוח. כדי למכור כרטיסים, מוסיפים לה מוצר בחנות." : "השיעור נוסף ללוח.");
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!session) return;
+    if (!(await ask({ title: `מחיקת ${session.title}`, message: "השיעור יימחק מהלוח. אפשר למחוק רק שיעור חד-פעמי שאין בו הרשמות.", confirm: "מחיקה", danger: true }))) return;
+    setBusy(true);
+    try {
+      await api.deleteSession(session.id);
+      toast("השיעור נמחק.");
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור חד-פעמי או סדנה"}>
+      <form className="stack" onSubmit={save}>
+        {session?.template_id && (
+          <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בתחתית העמוד.</p>
+        )}
+        <Field label="סוג">
+          {({ id }) => (
+            <select id={id} className="select" value={d.kind} onChange={(e) => set({ kind: e.target.value as Draft["kind"] })}>
+              <option value="regular">שיעור</option>
+              <option value="workshop">סדנה או שיעור מיוחד</option>
+            </select>
+          )}
+        </Field>
+        <Field label="שם">
+          {({ id }) => <input id={id} className="input" value={d.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} required />}
+        </Field>
+        <div className="field-pair">
+          <Field label="תאריך">
+            {({ id }) => <input id={id} className="input input--ltr" type="date" value={d.date} onChange={(e) => set({ date: e.target.value })} required />}
+          </Field>
+          <Field label="שעה">
+            {({ id }) => <input id={id} className="input input--ltr" type="time" step={300} value={d.time} onChange={(e) => set({ time: e.target.value })} required />}
+          </Field>
+        </div>
+        <Field label="משך">
+          {({ id }) => (
+            <select id={id} className="select" value={d.duration} onChange={(e) => set({ duration: Number(e.target.value) })}>
+              {(DURATIONS.includes(d.duration) ? DURATIONS : [d.duration, ...DURATIONS]).map((m) => (
+                <option key={m} value={m}>{m < 60 ? `${m} דקות` : m % 60 === 0 ? (m === 60 ? "שעה" : m === 120 ? "שעתיים" : `${m / 60} שעות`) : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} שעות`}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <div className="field-pair">
+          <Field label="מינימום">
+            {({ id }) => <input id={id} className="input input--ltr" type="number" min={0} max={50} value={d.min} onChange={(e) => set({ min: Number(e.target.value) })} />}
+          </Field>
+          <Field label="מקומות בסטודיו" error={d.max < booked ? `כבר רשומים ${booked}` : undefined}>
+            {({ id }) => <input id={id} className="input input--ltr" type="number" min={1} max={200} value={d.max} onChange={(e) => set({ max: Number(e.target.value) })} />}
+          </Field>
+        </div>
+        <label className="checkbox-line">
+          <input type="checkbox" checked={d.zoom} onChange={(e) => set({ zoom: e.target.checked })} />
+          <span>אפשר להשתתף גם בזום</span>
+        </label>
+        {d.zoom && (
+          <Field label="קישור לזום (לא חובה)" hint="נשלח רק למי שנרשם בזום." error={urlOk ? undefined : "קישור צריך להתחיל ב-https://"}>
+            {({ id, describedBy }) => (
+              <input id={id} className="input input--ltr" type="url" value={d.zoomUrl} aria-describedby={describedBy} placeholder="https://zoom.us/j/…"
+                onChange={(e) => set({ zoomUrl: e.target.value })} />
+            )}
+          </Field>
+        )}
+        <div className="btn-row">
+          <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "שומרים…" : "שמירה"}</button>
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>חזרה</button>
+        </div>
+        {session && !session.template_id && !anyBookings && (
+          <button type="button" className="text-btn text-btn--danger" onClick={remove} disabled={busy}>מחיקת השיעור</button>
+        )}
+      </form>
+    </Sheet>
+  );
+}

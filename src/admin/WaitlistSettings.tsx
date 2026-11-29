@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { Field, useToast } from "../components/ui";
-import type { ClassRules, OnlinePayments } from "../lib/types";
+import { Field, useToast, Collapse } from "../components/ui";
+import type { ClassRules, OnlinePayments, Announcement } from "../lib/types";
 
 const HOLD = [15, 20, 30, 45, 60, 90, 120];
 const OPEN = [0, 15, 30, 45, 60, 90, 120];
@@ -35,10 +35,13 @@ export function WaitlistSettings() {
   const [pay, setPay] = useState<OnlinePayments | null>(null);
   const [savedPay, setSavedPay] = useState<OnlinePayments | null>(null);
   const [testing, setTesting] = useState(false);
+  const [ann, setAnn] = useState<Announcement>({ text: "", until: "" });
+  const [savedAnn, setSavedAnn] = useState<Announcement>({ text: "", until: "" });
   const toast = useToast();
 
   useEffect(() => {
     api.getClassRules().then((r) => { setRules(r); setSavedRules(r); }).catch((e) => toast(errorMessage(e)));
+    api.getAnnouncement().then((a) => { const v = { text: a.text ?? "", until: a.until ?? "" }; setAnn(v); setSavedAnn(v); }).catch(() => {});
     api.getOnlinePayments().then((p) => { setPay(p); setSavedPay(p); }).catch(() => {});
     api.getWaitlistTiming()
       .then((t) => { setHold(t.hold); setOpen(t.open); setSaved(t); })
@@ -52,12 +55,17 @@ export function WaitlistSettings() {
   const phoneOk = cleanPhone === "" || /^\+?[0-9]{9,15}$/.test(cleanPhone);
   const rulesDirty = !!rules && !!savedRules && !sameRules(rules, savedRules);
   const payDirty = !!pay && !!savedPay && (pay.on !== savedPay.on || pay.docType !== savedPay.docType);
-  const dirty = hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
+  const annDirty = (ann.text ?? "").trim() !== (savedAnn.text ?? "").trim() || (ann.until ?? "") !== (savedAnn.until ?? "");
+  const dirty = annDirty || hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
 
   async function save() {
     setBusy(true);
     try {
       await api.setWaitlistTiming(hold!, open!);
+      if (annDirty) {
+        await api.setAnnouncement({ text: (ann.text ?? "").trim(), until: ann.until || null });
+        setSavedAnn({ text: (ann.text ?? "").trim(), until: (ann.text ?? "").trim() ? ann.until : "" });
+      }
       if (cleanPhone !== savedPhone) {
         await api.setContactPhone(cleanPhone || null);
         setSavedPhone(cleanPhone);
@@ -83,9 +91,25 @@ export function WaitlistSettings() {
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">הגדרות</h2></div>
       <div className="card settings-panel">
+      <Collapse id="set-ann" variant="group" title="הודעה למתאמנים" meta={savedAnn.text ? "מוצגת" : "אין"}>
+        <div className="stack">
+          <Field label="הודעה שמופיעה בראש לוח השיעורים" hint="למשל חופשה, שינוי שעות או סדנה מיוחדת. משאירים ריק כדי להוריד.">
+            {({ id, describedBy }) => (
+              <textarea id={id} className="input" rows={3} maxLength={500} value={ann.text ?? ""} aria-describedby={describedBy}
+                onChange={(e) => setAnn({ ...ann, text: e.target.value })} />
+            )}
+          </Field>
+          <Field label="להציג עד (לא חובה)" hint="אחרי התאריך הזה ההודעה יורדת לבד.">
+            {({ id, describedBy }) => (
+              <input id={id} className="input input--ltr" type="date" value={ann.until ?? ""} aria-describedby={describedBy}
+                onChange={(e) => setAnn({ ...ann, until: e.target.value })} />
+            )}
+          </Field>
+        </div>
+      </Collapse>
       {pay && (
-        <div className="settings-group stack">
-          <h3>תשלום באפליקציה</h3>
+        <Collapse id="set-pay" variant="group" title="תשלום באפליקציה" meta={pay.on ? "פעיל" : "כבוי"}>
+        <div className="stack">
           <p style={{ margin: 0 }}>
             מתאמנים משלמים בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay, Google Pay), מורנינג מפיקה מסמך ושולחת אותו,
             והכרטיסייה נפתחת לבד. כשזה כבוי, הזמנות מתואמות בוואטסאפ ומאושרות ידנית כמו היום.
@@ -117,10 +141,11 @@ export function WaitlistSettings() {
             <span>להפעיל תשלום באפליקציה למתאמנים</span>
           </label>
         </div>
+        </Collapse>
       )}
       {rules && (
-        <div className="settings-group stack">
-          <h3>קיום שיעור</h3>
+        <Collapse id="set-rules" variant="group" title="קיום שיעור" meta={rules.auto ? `מינימום ${rules.min}` : "ביטול אוטומטי כבוי"}>
+        <div className="stack">
           <label className="checkbox-line">
             <input type="checkbox" checked={rules.auto} onChange={(e) => setRules({ ...rules, auto: e.target.checked })} />
             <span>
@@ -154,9 +179,10 @@ export function WaitlistSettings() {
             )}
           </Field>
         </div>
+        </Collapse>
       )}
-      <div className="settings-group stack">
-        <h3>רשימת המתנה</h3>
+      <Collapse id="set-wait" variant="group" title="רשימת המתנה" meta={minutesText(hold)}>
+      <div className="stack">
         <p style={{ margin: 0 }}>כשמתפנה מקום בשיעור מלא, מי שראשון בתור מקבל הודעה, והמקום נשמר לזמן קצוב. אם אין אישור, הוא עובר לבא בתור.</p>
         <Field label="כמה זמן המקום נשמר">
           {({ id }) => (
@@ -173,14 +199,16 @@ export function WaitlistSettings() {
           )}
         </Field>
       </div>
-      <div className="settings-group stack">
-        <h3>יצירת קשר</h3>
+      </Collapse>
+      <Collapse id="set-contact" variant="group" title="יצירת קשר">
+      <div className="stack">
         <Field label="טלפון לוואטסאפ על תשלומים" hint="מתאמנים שמזמינים כרטיסייה יוכלו לשלוח הודעה למספר הזה כדי לתאם תשלום. אפשר להשאיר ריק." error={phoneOk ? undefined : "מספר טלפון לא תקין"}>
           {({ id, describedBy }) => (
             <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby={describedBy} aria-invalid={!phoneOk} />
           )}
         </Field>
       </div>
+      </Collapse>
       {dirty && (
         <div className="settings-save">
           <button type="button" className="btn btn--primary btn--block" onClick={save} disabled={busy || !phoneOk}>

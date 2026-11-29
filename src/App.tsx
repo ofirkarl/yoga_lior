@@ -13,6 +13,7 @@ import { Schedule } from "./screens/Schedule";
 import { MyClasses } from "./screens/MyClasses";
 import { MyCard } from "./screens/MyCard";
 import { ControlRoom, type AdminTab } from "./admin/ControlRoom";
+import { Shop } from "./admin/Shop";
 import { Members } from "./admin/Members";
 import { Classes } from "./admin/Classes";
 
@@ -145,6 +146,7 @@ const ADMIN_TABS: { id: AdminTab; label: string; Icon: () => ReactElement }[] = 
   { id: "room", label: "חדר בקרה", Icon: GaugeIcon },
   { id: "members", label: "מתאמנים", Icon: PeopleIcon },
   { id: "classes", label: "שיעורים", Icon: CalendarIcon },
+  { id: "shop", label: "חנות", Icon: TicketIcon },
 ];
 
 /** לשונית פתיחה מהקישור (למשל לחיצה על התראה מובילה ל-?tab=members) */
@@ -172,6 +174,7 @@ function AdminMain({ profile }: { profile: Profile }) {
       {tab === "room" && <ControlRoom name={profile.full_name} go={setTab} />}
       {tab === "members" && <Members />}
       {tab === "classes" && <Classes />}
+      {tab === "shop" && <Shop />}
       <nav className="tabbar" aria-label="ניווט ניהול">
         <ul>
           {ADMIN_TABS.map(({ id, label, Icon }) => (

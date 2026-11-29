@@ -34,6 +34,7 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
   const [actionError, setActionError] = useState<string | null>(null);
   const [autoEnroll, setAutoEnroll] = useState(false);
   const [week, setWeek] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
 
   const today = useMemo(() => dayKey(new Date().toISOString()), []);
   // שבועות מיום ראשון עד שבת; הראשון מתחיל בשבוע הנוכחי
@@ -59,6 +60,11 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    api.getAnnouncement()
+      .then((a) => setNote(a.text && (!a.until || a.until >= dayKey(new Date().toISOString())) ? a.text : null))
+      .catch(() => {});
+  }, []);
 
   const byDay = useMemo(() => {
     const map = new Map<string, ScheduleItem[]>();
@@ -120,6 +126,8 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
         </div>
         {balance}
       </header>
+
+      {note && <p className="announcement" role="note">{note}</p>}
 
       <nav className="week-nav" aria-label="מעבר בין שבועות">
         <button type="button" className="week-btn" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
@@ -281,6 +289,7 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
         <p className="fold-time">{formatTime(it.starts_at)}</p>
         <div className="fold-text">
           <h3 className="fold-title" id={titleId}>{it.title}</h3>
+          {it.kind === "workshop" && <span className="tag">סדנה</span>}
           <p className="fold-meta">{it.duration_min} דק׳{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
         </div>
         {canPick && (

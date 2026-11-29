@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { disablePush, enablePush, getPushState, type PushState } from "../lib/push";
-import { useToast } from "../components/ui";
+import { useToast, Collapse } from "../components/ui";
 import { InstallHelpButton } from "../components/InstallGuide";
 
 const TEXT = {
@@ -70,8 +70,7 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
   if (state === null || state === "unsupported") return null;
 
   return (
-    <section aria-labelledby="push">
-      <div className="section-title"><h2 id="push">התראות לטלפון</h2></div>
+    <Collapse id="push" title="התראות לטלפון">
       <div className="card stack">
         {state === "on" && (
           <>
@@ -102,6 +101,6 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
           </p>
         )}
       </div>
-    </section>
+    </Collapse>
   );
 }

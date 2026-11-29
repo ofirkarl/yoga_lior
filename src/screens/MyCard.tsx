@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDate, formatMoney } from "../lib/format";
+import { dayKey, formatDate, formatDay, formatMoney, formatTime } from "../lib/format";
 import type { Entitlement, Order, Profile, ShopProduct } from "../lib/types";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
@@ -18,6 +18,7 @@ function validityText(days: number): string {
 }
 
 function productDetail(p: ShopProduct): string {
+  if (p.session_starts_at) return `כרטיס לשיעור ב${formatDay(p.session_starts_at)}, ${formatTime(p.session_starts_at)}`;
   const entries = p.entries === null ? "ללא הגבלת כניסות" : p.entries === 1 ? "כניסה אחת" : `${p.entries} כניסות`;
   return `${entries}${p.mode === "zoom" ? " בזום" : ""}, בתוקף ${validityText(p.validity_days)}`;
 }
@@ -242,6 +243,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                 <span className="shop-text">
                   <span className="shop-name">{p.name}</span>
                   <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
+                  {p.description && <span className="shop-detail">{p.description}</span>}
                 </span>
                 <span className="shop-price">{formatMoney(p.price_ils)}</span>
               </button>

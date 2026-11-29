@@ -5,6 +5,8 @@ import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
 import type { AdminSession } from "../lib/types";
 import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
 import { WaitlistSettings } from "./WaitlistSettings";
+import { SessionEditor } from "./SessionEditor";
+import { Templates } from "./Templates";
 
 const ACTIVE = ["booked", "attended", "no_show"];
 const STATUS_LABEL: Record<string, string> = {
@@ -19,12 +21,13 @@ export function Classes() {
   const [cancelling, setCancelling] = useState<AdminSession | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ s: AdminSession | null } | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const from = new Date(Date.now() - 2 * 86_400_000);
-      const to = new Date(Date.now() + 14 * 86_400_000);
+      const to = new Date(Date.now() + 35 * 86_400_000);
       setSessions(await api.getAdminSessions(from, to));
     } catch (e) {
       setError(errorMessage(e));
@@ -91,9 +94,12 @@ export function Classes() {
     <main id="main" className="page">
       <div className="page-header">
         <h1>שיעורים</h1>
-        <p>יומיים אחורה ושבועיים קדימה. שיעורים חדשים נפתחים אוטומטית כל לילה לחודש קדימה.</p>
+        <p>יומיים אחורה וחודש קדימה. שיעורים קבועים נפתחים אוטומטית כל לילה לחודש קדימה.</p>
       </div>
-      <button type="button" className="btn btn--secondary btn--block" onClick={generate}>פתיחת שיעורים לחודש הקרוב עכשיו</button>
+      <div className="btn-row" style={{ marginTop: 0 }}>
+        <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור חד-פעמי או סדנה</button>
+        <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
+      </div>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -118,6 +124,7 @@ export function Classes() {
                   </span>
                 </div>
                 <h3 id={`s-${s.id}`} className="class-title">{s.title}</h3>
+                {s.kind === "workshop" && <span className="tag">סדנה</span>}
                 {cancelled && s.cancel_reason && <p className="row-sub">סיבה: {s.cancel_reason}</p>}
                 {low && <p className="deadline">עוד {s.min_participants - live.length} למינימום · החלטה עד {formatDeadline(s.cancel_deadline)}</p>}
 
@@ -150,6 +157,9 @@ export function Classes() {
 
                 {!cancelled && !past && (
                   <div className="btn-row">
+                    <button type="button" className="btn btn--ghost" onClick={() => setEditing({ s })}>
+                      עריכה<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
+                    </button>
                     <button type="button" className="btn btn--danger" onClick={() => { setReason(low ? "אין מספיק נרשמים" : ""); setCancelling(s); }}>
                       ביטול השיעור<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
                     </button>
@@ -178,6 +188,8 @@ export function Classes() {
           </div>
         )}
       </Sheet>
+      <SessionEditor session={editing?.s ?? null} open={!!editing} onClose={() => setEditing(null)} onSaved={load} />
+      <Templates onChanged={load} />
       <WaitlistSettings />
     </main>
   );

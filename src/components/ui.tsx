@@ -187,3 +187,44 @@ export function AskProvider({ children }: { children: ReactNode }) {
     </AskCtx.Provider>
   );
 }
+
+/** אזור מתקפל לשורה. זוכר אם היה פתוח (במכשיר הזה). */
+export function Collapse(props: {
+  id: string;
+  title: ReactNode;
+  meta?: ReactNode;
+  defaultOpen?: boolean;
+  /** "row": שורה עצמאית בעמוד. "group": קבוצה בתוך מסגרת אחת */
+  variant?: "row" | "group";
+  children: ReactNode;
+}) {
+  const key = `fold:${props.id}`;
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem(key);
+      if (v !== null) return v === "1";
+    } catch { /* אין אחסון */ }
+    return !!props.defaultOpen;
+  });
+  const variant = props.variant ?? "row";
+  return (
+    <details
+      className={`collapse collapse--${variant}`}
+      open={open}
+      onToggle={(e) => {
+        const now = (e.currentTarget as HTMLDetailsElement).open;
+        setOpen(now);
+        try { localStorage.setItem(key, now ? "1" : "0"); } catch { /* אין אחסון */ }
+      }}
+    >
+      <summary className="collapse-head" id={`${props.id}-h`}>
+        <span className="collapse-title">{props.title}</span>
+        {props.meta !== undefined && props.meta !== null && <span className="collapse-meta">{props.meta}</span>}
+        <svg className="collapse-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      {open && <div className="collapse-body">{props.children}</div>}
+    </details>
+  );
+}
