@@ -67,7 +67,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
   if p_doc_type not in (320, 400) then raise exception 'invalid_input'; end if;
-  update settings set online_payments = p_on, morning_doc_type = p_doc_type;
+  update settings set online_payments = p_on, morning_doc_type = p_doc_type where id; -- Supabase דוחה UPDATE בלי WHERE
   perform log_action('set_online_payments', null, jsonb_build_object('on', p_on, 'doc_type', p_doc_type));
 end;
 $$;
