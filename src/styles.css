@@ -983,3 +983,19 @@ strong, b { font-weight: 700; }
 .setup-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .setup-num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--cork); color: var(--ink); font-size: .8125rem; font-weight: 700; }
 .setup-steps .install-steps { margin: 4px 0 0; }
+
+/* הצעה ממקום שהתפנה: לכל רוחב הכרטיס, כפתורים זה לצד זה */
+.slot-offer { grid-column: 1 / -1; margin-top: 12px; }
+.slot-offer .offer-box { padding: 16px 18px; }
+.offer-box .btn-row > .btn { flex: 1 1 0; }
+
+/* מתג "שיעורים / כרטיסייה" בתוך "השיעורים שלי" */
+.segment { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 16px; border-radius: 12px; background: var(--floor); }
+.segment button {
+  min-height: 44px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-weight: 500; color: var(--muted);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.segment button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(43 42 38 / .12), inset 0 -2px 0 var(--floor); }
+.segment button:focus-visible { outline: 2px solid var(--strap); outline-offset: 2px; }
+.segment-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--cork); color: var(--ink); font-size: .8125rem; font-weight: 700; display: inline-grid; place-items: center; }
+.segment-count.is-empty { background: var(--warn-bg); }

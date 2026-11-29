@@ -25,6 +25,8 @@ const TABS: { id: Tab; label: string; Icon: () => ReactElement }[] = [
   { id: "mine", label: "השיעורים שלי", Icon: ListIcon },
   { id: "card", label: "הכרטיסייה", Icon: TicketIcon },
 ];
+/** בסרגל התחתון: הכרטיסייה היא לשונית פנימית בתוך "השיעורים שלי" */
+const BAR_TABS = TABS.filter((t) => t.id !== "card");
 
 export function App() {
   return (
@@ -127,28 +129,42 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
     window.scrollTo(0, 0);
   }, [tab]);
 
+  // "השיעורים שלי" ו"הכרטיסייה" באותו מקום, עם מתג ביניהן
+  const switcher = (
+    <div className="segment" role="tablist" aria-label="השיעורים שלי">
+      <button type="button" role="tab" aria-selected={tab === "mine"} onClick={() => setTab("mine")}>שיעורים</button>
+      <button type="button" role="tab" aria-selected={tab === "card"} onClick={() => setTab("card")}>
+        כרטיסייה
+        {balance && balance.entries !== null && <span className={`segment-count${balance.entries === 0 ? " is-empty" : ""}`}>{balance.entries}</span>}
+      </button>
+    </div>
+  );
+
   return (
     <>
       {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={() => { sessionStorage.setItem("scroll-to", "shop"); setTab("card"); }} />}
-      {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} />}
-      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} />}
+      {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} switcher={switcher} />}
+      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} switcher={switcher} balance={chip} />}
       <FirstSetup />
       <nav className="tabbar" aria-label="ניווט ראשי">
         <ul>
-          {TABS.map(({ id, label, Icon }) => (
-            <li key={id}>
-              <button type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
-                <span className="tab-icon">
-                  <Icon />
-                  {id === "card" && balance && balance.entries !== null && (
-                    <span className={`tab-count${balance.entries === 0 ? " is-empty" : ""}`} aria-hidden="true">{balance.entries}</span>
-                  )}
-                </span>
-                {label}
-                {id === "card" && balance && <span className="visually-hidden">, {balanceText(balance)}</span>}
-              </button>
-            </li>
-          ))}
+          {BAR_TABS.map(({ id, label, Icon }) => {
+            const here = tab === id || (id === "mine" && tab === "card");
+            return (
+              <li key={id}>
+                <button type="button" aria-current={here ? "page" : undefined} onClick={() => setTab(id)}>
+                  <span className="tab-icon">
+                    <Icon />
+                    {id === "mine" && balance && balance.entries !== null && (
+                      <span className={`tab-count${balance.entries === 0 ? " is-empty" : ""}`} aria-hidden="true">{balance.entries}</span>
+                    )}
+                  </span>
+                  {label}
+                  {id === "mine" && balance && <span className="visually-hidden">, {balanceText(balance)}</span>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </>

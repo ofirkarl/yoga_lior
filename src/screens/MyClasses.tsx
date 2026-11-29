@@ -6,7 +6,7 @@ import type { MyBooking } from "../lib/types";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
 
-export function MyClasses({ refreshKey, onChanged, balance, name }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode; name?: string }) {
+export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode; name?: string; switcher?: ReactNode }) {
   const toast = useToast();
   const [rows, setRows] = useState<MyBooking[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +80,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name }: { refreshKey
         </div>
         {balance}
       </header>
+      {switcher}
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -114,17 +115,6 @@ export function MyClasses({ refreshKey, onChanged, balance, name }: { refreshKey
                             : <span className="tag tag--mine">{b.mode === "zoom" ? "בזום" : "בסטודיו"}</span>}
                         </div>
 
-                        {!cancelled && offer && (
-                          <OfferBox
-                            bookingId={b.id}
-                            title={b.session.title}
-                            expiresAt={b.offer_expires_at!}
-                            open={b.offer_open}
-                            cancelDeadline={b.session.cancel_deadline}
-                            onDone={() => { load(); onChanged?.(); }}
-                          />
-                        )}
-
                         {!cancelled && !offer && (
                           <div className="slot-actions">
                             {b.mode === "zoom" && b.status === "booked" && (
@@ -146,6 +136,18 @@ export function MyClasses({ refreshKey, onChanged, balance, name }: { refreshKey
                           </div>
                         )}
                       </div>
+                      {!cancelled && offer && (
+                        <div className="slot-offer">
+                          <OfferBox
+                            bookingId={b.id}
+                            title={b.session.title}
+                            expiresAt={b.offer_expires_at!}
+                            open={b.offer_open}
+                            cancelDeadline={b.session.cancel_deadline}
+                            onDone={() => { load(); onChanged?.(); }}
+                          />
+                        </div>
+                      )}
                     </article>
                   </li>
                 );

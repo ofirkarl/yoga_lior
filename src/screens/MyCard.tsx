@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatDay, formatMoney, formatTime, greetingText } from "../lib/format";
@@ -28,8 +28,8 @@ function whatsappLink(phone: string, text: string): string {
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
 
-export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdateHealth }: {
-  profile: Profile; refreshKey: number; onProfileSaved: () => void; onChanged?: () => void; onUpdateHealth?: () => void;
+export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdateHealth, switcher, balance }: {
+  profile: Profile; refreshKey: number; onProfileSaved: () => void; onChanged?: () => void; onUpdateHealth?: () => void; switcher?: ReactNode; balance?: ReactNode;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -197,9 +197,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       <header className="hello">
         <div>
           <p className="hello-date">{greetingText(profile.full_name)}</p>
-          <h1>הכרטיסייה</h1>
+          <h1>השיעורים שלי</h1>
         </div>
+        {balance}
       </header>
+      {switcher}
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
