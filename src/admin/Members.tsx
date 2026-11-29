@@ -237,6 +237,24 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
     }
   }
 
+  async function resetCard(ent: Entitlement) {
+    const reason = await ask({
+      title: "איפוס הכרטיסייה",
+      message: `${c_title(ent)}. הכרטיסייה תיסגר עם אפס כניסות ולא תהיה זמינה להרשמה. הרשמות קיימות לא משתנות. הסיבה נשמרת ביומן הפעולות.`,
+      input: "סיבה",
+      confirm: "איפוס",
+      danger: true,
+    });
+    if (!reason) return;
+    try {
+      await api.resetEntitlement(ent.id, reason);
+      toast("הכרטיסייה אופסה.");
+      await onChanged();
+    } catch (err) {
+      toast(errorMessage(err));
+    }
+  }
+
   async function adjust(ent: Entitlement, delta: number) {
     const reason = await ask({
       title: delta > 0 ? "הוספת כניסה" : "הורדת כניסה",
@@ -281,6 +299,7 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
               <div className="btn-row">
                 <button type="button" className="btn btn--ghost" onClick={() => adjust(c, 1)}>הוספת כניסה</button>
                 <button type="button" className="btn btn--ghost" onClick={() => adjust(c, -1)} disabled={c.entries_left === 0}>הורדת כניסה</button>
+                <button type="button" className="btn btn--danger" onClick={() => resetCard(c)}>איפוס הכרטיסייה</button>
               </div>
             )}
           </div>

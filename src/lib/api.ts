@@ -262,6 +262,11 @@ export const api = {
     );
   },
 
+  /** איפוס כרטיסייה: אפס כניסות והכרטיסייה מבוטלת. הסיבה נשמרת ביומן. */
+  async resetEntitlement(entId: string, reason: string): Promise<void> {
+    must(await supabase.rpc("admin_reset_entitlement", { p_ent: entId, p_reason: reason }));
+  },
+
   async adjustEntitlement(entId: string, entriesAdd: number, validUntil: string | null, reason: string): Promise<void> {
     must(
       await supabase.rpc("admin_adjust_entitlement", {

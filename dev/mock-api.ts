@@ -186,6 +186,7 @@ export const api = {
   /* ---------- ניהול ---------- */
   async deleteMember() { return "deleted" as const; },
   async setArchived() {},
+  async resetEntitlement() { await wait(); },
   async getOnlinePayments() { return { on: scenario === "pay", docType: 320 as const }; },
   async setOnlinePayments() {},
   async startCheckout() { await wait(); return location.pathname + "?tab=card&paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#pay"; },

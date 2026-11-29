@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   no_payment_plugin: "במורנינג לא נמצאה סליקה מחוברת. צריך לחבר את Grow בחשבון מורנינג.",
   payment_page_failed: "לא הצלחנו לפתוח את דף התשלום. כדאי לנסות שוב בעוד רגע.",
   order_failed: "לא הצלחנו לפתוח הזמנה. כדאי לנסות שוב.",
+  entitlement_not_found: "הכרטיסייה לא נמצאה, או שכבר בוטלה.",
   invalid_input: "אחד הערכים לא תקין. כדאי לבדוק ולנסות שוב.",
   session_unavailable: "השיעור הזה כבר לא פתוח להרשמה.",
   session_started: "השיעור כבר התחיל.",

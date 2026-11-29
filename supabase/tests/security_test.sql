@@ -694,4 +694,16 @@ select admin_set_online_payments(true, 400);
 reset role;
 select t.ok((select online_payments and morning_doc_type = 400 from settings), 'ליאור מפעילה תשלום מקוון ובוחרת סוג מסמך');
 
+-- ===== איפוס כרטיסייה =====
+select id as rent from entitlements where status = 'active' and entries_left > 0 order by created_at limit 1 \gset
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', 'בדיקה'), 'admin_only', 'מתאמנת לא מאפסת כרטיסייה');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', ''), 'reason_required', 'איפוס דורש סיבה');
+select admin_reset_entitlement(:'rent', 'כרטיסיית בדיקה');
+reset role;
+select t.ok((select status = 'cancelled' and entries_left = 0 from entitlements where id = :'rent'), 'הכרטיסייה אופסה ובוטלה');
+select t.ok((select details->>'reason' = 'כרטיסיית בדיקה' from audit_log where action = 'reset_entitlement' order by created_at desc limit 1), 'האיפוס והסיבה נרשמו ביומן');
+
 \echo 'כל הבדיקות עברו'
