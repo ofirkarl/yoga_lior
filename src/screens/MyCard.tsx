@@ -71,6 +71,17 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   }, []);
   useEffect(() => { load(); }, [load, refreshKey]);
 
+  // הגעה מ"לרכישה" בלוח השיעורים: גלילה לאזור הרכישה
+  useEffect(() => {
+    if (shop === null || sessionStorage.getItem("scroll-to") !== "shop") return;
+    sessionStorage.removeItem("scroll-to");
+    const h = document.getElementById("shop-h");
+    if (h) {
+      h.scrollIntoView({ behavior: "smooth", block: "start" });
+      h.focus({ preventScroll: true });
+    }
+  }, [shop]);
+
   useEffect(() => {
     if (!returned?.ok) return;
     let stop = false;
@@ -235,7 +246,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         </section>
       ))}
 
-      <h2 className="section-heading">רכישה</h2>
+      <h2 className="section-heading" id="shop-h" tabIndex={-1}>רכישה</h2>
       {shop === null ? null : shop.length === 0 ? (
         <p className="quiet">אין כרגע מוצרים לרכישה באפליקציה.</p>
       ) : (
@@ -329,10 +340,6 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
               <p className="confirm-when">{productDetail(choosing)}</p>
             </div>
             <p className="order-total"><span>לתשלום</span><strong>{formatMoney(choosing.price_ils)}</strong></p>
-            <p className="quiet">
-              התוקף מתחיל ביום שהכרטיסייה נפתחת.
-              {online && " התשלום בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay או Google Pay), והכרטיסייה נפתחת מיד אחריו."}
-            </p>
             <div className="btn-row">
               <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "פותחים את דף התשלום…" : online ? "לתשלום" : "המשך להזמנה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setChoosing(null)} disabled={busy}>חזרה</button>

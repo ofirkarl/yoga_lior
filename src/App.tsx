@@ -121,7 +121,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
 
   return (
     <>
-      {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} />}
+      {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={() => { sessionStorage.setItem("scroll-to", "shop"); setTab("card"); }} />}
       {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} />}
       {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} />}
       <nav className="tabbar" aria-label="ניווט ראשי">

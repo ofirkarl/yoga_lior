@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
-import { errorMessage } from "../lib/errors";
+import { errorCode, errorMessage } from "../lib/errors";
 import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
 import type { AttendMode, ScheduleItem } from "../lib/types";
 import { Loading, Sheet, useToast } from "../components/ui";
@@ -25,13 +25,14 @@ function greeting(): string {
   return h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
 }
 
-export function Schedule({ onChanged, balance, name }: { onChanged?: () => void; balance?: ReactNode; name?: string }) {
+export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () => void; balance?: ReactNode; name?: string; onBuy?: () => void }) {
   const toast = useToast();
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [needsCard, setNeedsCard] = useState(false);
   const [autoEnroll, setAutoEnroll] = useState(false);
   const [week, setWeek] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -90,6 +91,7 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
     if (!pending) return;
     setBusy(true);
     setActionError(null);
+    setNeedsCard(false);
     try {
       if (pending.action === "book") {
         const res = await api.bookClass(pending.item.session_id, pending.mode, autoEnroll);
@@ -108,14 +110,26 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
       await load();
       onChanged?.();
     } catch (e) {
-      setActionError(errorMessage(e));
+      const code = errorCode(e);
+      if (code === "no_entitlement" || code === "workshop_ticket_required") {
+        setNeedsCard(true);
+        setActionError(
+          code === "workshop_ticket_required"
+            ? "לשיעור הזה נכנסים עם כרטיס מיוחד."
+            : pending.action === "book" && pending.mode === "zoom"
+              ? "אין כרגע כרטיסייה בתוקף לשיעורי זום."
+              : "אין כרגע כרטיסייה בתוקף לשיעור הזה.",
+        );
+      } else {
+        setActionError(errorMessage(e));
+      }
     } finally {
       setBusy(false);
     }
   }
 
   const rel = (k: string) => (k === today ? "היום" : k === addDays(today, 1) ? "מחר" : null);
-  const book = (it: ScheduleItem, mode: AttendMode) => { setActionError(null); setAutoEnroll(false); setPending({ item: it, action: "book", mode }); };
+  const book = (it: ScheduleItem, mode: AttendMode) => { setActionError(null); setNeedsCard(false); setAutoEnroll(false); setPending({ item: it, action: "book", mode }); };
 
   return (
     <main id="main" className="page page--schedule">
@@ -127,7 +141,17 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
         {balance}
       </header>
 
-      {note && <p className="announcement" role="note">{note}</p>}
+      {note && (
+        <aside className="announcement" aria-label="הודעה מליאור">
+          <span className="announcement-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+          </span>
+          <span>
+            <span className="announcement-from">הודעה מליאור</span>
+            <span className="announcement-text">{note}</span>
+          </span>
+        </aside>
+      )}
 
       <nav className="week-nav" aria-label="מעבר בין שבועות">
         <button type="button" className="week-btn" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
@@ -197,7 +221,17 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
             </span>
           </label>
         )}
-        {actionError && <p className="notice notice--error" role="alert">{actionError}</p>}
+        {actionError && (
+          <div className="notice notice--error" role="alert">
+            <p style={{ margin: 0 }}>{actionError}</p>
+            {needsCard && onBuy && (
+              <button type="button" className="btn btn--secondary btn--block" style={{ marginTop: 12 }}
+                onClick={() => { setPending(null); setNeedsCard(false); setActionError(null); onBuy(); }}>
+                לרכישה
+              </button>
+            )}
+          </div>
+        )}
         <div className="btn-row">
           <button
             type="button"
