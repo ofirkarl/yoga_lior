@@ -30,13 +30,16 @@ export function FirstSetup() {
   const [push, setPush] = useState<PushState | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // כמה שלבים היו חסרים כשהחלון נפתח: שניים מוצגים ממוספרים, אחד מוצג לבד
+  const [both, setBoth] = useState(true);
   const canPrompt = useInstallPrompt();
 
   useEffect(() => {
     getPushState().then((p) => {
       setPush(p);
-      const missing = (!installed) || (p !== "on" && p !== "unsupported");
-      if (missing && !snoozed()) setOpen(true);
+      const pushMissing = p !== "on" && p !== "unsupported";
+      setBoth(!installed && pushMissing);
+      if ((!installed || pushMissing) && !snoozed()) setOpen(true);
     }).catch(() => {});
     const mq = window.matchMedia("(display-mode: standalone)");
     const onChange = () => setInstalled(!mobile || isStandalone());
@@ -74,49 +77,69 @@ export function FirstSetup() {
     if (ok) toast("האפליקציה נשמרה במסך הבית. מעכשיו פותחים אותה מהאייקון.");
   }
 
+  const installBody = installed ? (
+    <p className="row-sub">האפליקציה שמורה במסך הבית.</p>
+  ) : isAndroid() && canPrompt ? (
+    <button type="button" className="btn btn--primary btn--block" onClick={install}>התקנה למסך הבית</button>
+  ) : (
+    <>
+      <InstallSteps />
+      {isIos() && <p className="install-note">באייפון צריך להתחבר שוב מהאייקון החדש. אחרי זה ההתראות יעבדו.</p>}
+    </>
+  );
+
+  const pushBody = push === "on" ? (
+    <p className="row-sub">ההתראות פועלות במכשיר הזה.</p>
+  ) : push === "unsupported" ? (
+    <p className="row-sub">הדפדפן הזה לא תומך בהתראות.</p>
+  ) : push === "needs-install" ? (
+    <p className="row-sub">באייפון אפשר להפעיל התראות רק מהאפליקציה שבמסך הבית. אחרי השמירה, פותחים מהאייקון והחלון הזה יחזור לשלב הזה.</p>
+  ) : push === "denied" ? (
+    <p className="row-sub">ההתראות חסומות בהגדרות הדפדפן. כדי להפעיל: הגדרות האתר ← התראות ← לאפשר, ואז לרענן.</p>
+  ) : (
+    <button type="button" className={both ? "btn btn--secondary btn--block" : "btn btn--primary btn--block"} onClick={turnOnPush} disabled={busy}>
+      {busy ? "רגע…" : "הפעלת התראות"}
+    </button>
+  );
+
   // החלון תמיד קיים (סגור), כדי שפתיחה שלו לא תהיה גם הרכבה שלו
   return (
-    <Sheet open={open} onClose={later} title="שני דברים קטנים לפני שמתחילים">
+    <Sheet open={open} onClose={later} title={both ? "שני דברים קטנים לפני שמתחילים" : "דבר אחרון לפני שמתחילים"}>
       <p style={{ marginTop: 0 }}>
-        כדי לא לפספס מקום שמתפנה, שינוי שעה או שיעור שבוטל, האפליקציה צריכה להיות במסך הבית ולשלוח לך התראות.
+        {both
+          ? "כדי לא לפספס מקום שמתפנה, שינוי שעה או שיעור שבוטל, האפליקציה צריכה להיות במסך הבית ולשלוח לך התראות."
+          : installed
+            ? "כדי לא לפספס מקום שמתפנה, שינוי שעה או שיעור שבוטל, כדאי להפעיל התראות לטלפון."
+            : "כדי שההתראות יגיעו בזמן ושהאפליקציה תהיה תמיד בהישג יד, כדאי לשמור אותה במסך הבית."}
       </p>
-      <ol className="setup-steps">
-        <li className={installed ? "is-done" : ""}>
-          <div className="setup-head">
-            {installed ? <Check /> : <span className="setup-num" aria-hidden="true">1</span>}
-            <strong>שמירה במסך הבית</strong>
+      {both ? (
+        <ol className="setup-steps">
+          <li className={installed ? "is-done" : ""}>
+            <div className="setup-head">
+              {installed ? <Check /> : <span className="setup-num" aria-hidden="true">1</span>}
+              <strong>שמירה במסך הבית</strong>
+            </div>
+            {installBody}
+          </li>
+          <li className={pushDone ? "is-done" : ""}>
+            <div className="setup-head">
+              {pushDone ? <Check /> : <span className="setup-num" aria-hidden="true">2</span>}
+              <strong>התראות לטלפון</strong>
+            </div>
+            {pushBody}
+          </li>
+        </ol>
+      ) : (
+        <div className="setup-steps setup-steps--single">
+          <div className={(installed ? pushDone : installed) ? "setup-one is-done" : "setup-one"}>
+            <div className="setup-head">
+              {(installed ? pushDone : installed) && <Check />}
+              <strong>{installed ? "התראות לטלפון" : "שמירה במסך הבית"}</strong>
+            </div>
+            {installed ? pushBody : installBody}
           </div>
-          {installed ? (
-            <p className="row-sub">האפליקציה שמורה במסך הבית.</p>
-          ) : isAndroid() && canPrompt ? (
-            <button type="button" className="btn btn--primary btn--block" onClick={install}>התקנה למסך הבית</button>
-          ) : (
-            <>
-              <InstallSteps />
-              {isIos() && <p className="install-note">באייפון צריך להתחבר שוב מהאייקון החדש. אחרי זה ההתראות יעבדו.</p>}
-            </>
-          )}
-        </li>
-        <li className={pushDone ? "is-done" : ""}>
-          <div className="setup-head">
-            {pushDone ? <Check /> : <span className="setup-num" aria-hidden="true">2</span>}
-            <strong>התראות לטלפון</strong>
-          </div>
-          {push === "on" ? (
-            <p className="row-sub">ההתראות פועלות במכשיר הזה.</p>
-          ) : push === "unsupported" ? (
-            <p className="row-sub">הדפדפן הזה לא תומך בהתראות.</p>
-          ) : push === "needs-install" ? (
-            <p className="row-sub">באייפון אפשר להפעיל התראות רק מהאפליקציה שבמסך הבית. אחרי השמירה, פותחים מהאייקון והחלון הזה יחזור לשלב הזה.</p>
-          ) : push === "denied" ? (
-            <p className="row-sub">ההתראות חסומות בהגדרות הדפדפן. כדי להפעיל: הגדרות האתר ← התראות ← לאפשר, ואז לרענן.</p>
-          ) : (
-            <button type="button" className="btn btn--secondary btn--block" onClick={turnOnPush} disabled={busy}>
-              {busy ? "רגע…" : "הפעלת התראות"}
-            </button>
-          )}
-        </li>
-      </ol>
+        </div>
+      )}
       <div className="btn-row">
         {installed && pushDone ? (
           <button type="button" className="btn btn--primary btn--block" onClick={() => setOpen(false)}>אפשר להתחיל</button>
