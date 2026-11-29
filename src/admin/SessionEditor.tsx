@@ -105,7 +105,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
     <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור חד-פעמי או סדנה"}>
       <form className="stack" onSubmit={save}>
         {session?.template_id && (
-          <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בתחתית העמוד.</p>
+          <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בהגדרות.</p>
         )}
         <Field label="סוג">
           {({ id }) => (

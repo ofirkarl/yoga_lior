@@ -1,3 +1,4 @@
+import { useBackLayer } from "../lib/backNav";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* ---------- שדה טופס עם תווית גלויה, רמז ושגיאה מקושרים ---------- */
@@ -63,6 +64,7 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const returnFocus = useRef<Element | null>(null);
+  useBackLayer(props.open, props.onClose);
 
   useEffect(() => {
     const d = ref.current;
@@ -89,7 +91,12 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
       }}
     >
       <div className="sheet-body">
-        <h2 id={titleId}>{props.title}</h2>
+        <div className="sheet-head">
+          <h2 id={titleId}>{props.title}</h2>
+          <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+        </div>
         {props.children}
       </div>
     </dialog>
@@ -148,6 +155,8 @@ export const ListIcon = () =>
   icon(<><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></>);
 export const TicketIcon = () =>
   icon(<><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v8a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2z" /><path d="M10 6v12" strokeDasharray="2 2.5" /></>);
+export const GearIcon = () =>
+  icon(<><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" /></>);
 export const GaugeIcon = () =>
   icon(<><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-6" /><circle cx="12" cy="18" r="1.2" /></>);
 export const PeopleIcon = () =>
@@ -226,5 +235,32 @@ export function Collapse(props: {
       </summary>
       {open && <div className="collapse-body">{props.children}</div>}
     </details>
+  );
+}
+
+/** דף פירוט שנפתח מעל הלשונית: חץ חזרה ואיקס, ו"חזרה" של הטלפון סוגר אותו */
+export function SubPage(props: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  useBackLayer(props.open, props.onClose);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (props.open) {
+      window.scrollTo(0, 0);
+      headRef.current?.focus();
+    }
+  }, [props.open]);
+  if (!props.open) return null;
+  return (
+    <div className="subpage">
+      <div className="subpage-bar">
+        <button type="button" className="close-btn" onClick={props.onClose} aria-label="חזרה" title="חזרה">
+          <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <h1 ref={headRef} tabIndex={-1}>{props.title}</h1>
+        <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      {props.children}
+    </div>
   );
 }

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import {
-  formatDate, formatDeadline, formatMoney, formatMonth, formatShortWhen, METHOD_LABEL, timeAgo,
+  formatDate, formatDeadline, formatMoney, formatMonth, formatShortWhen, greetingText, METHOD_LABEL, timeAgo,
 } from "../lib/format";
 import type { ActivityItem, Dashboard, DashboardSession } from "../lib/types";
-import { Collapse, Loading } from "../components/ui";
+import { Collapse, Loading, SubPage } from "../components/ui";
 import { PushCard } from "./PushCard";
 import { PendingOrders } from "./PendingOrders";
 import { BackupCard } from "./BackupCard";
@@ -14,10 +14,7 @@ import { takeReturnParam } from "../lib/returnParams";
 
 export type AdminTab = "room" | "members" | "classes" | "shop";
 
-function greeting(): string {
-  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false }).format(new Date()));
-  return h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : "ערב טוב";
-}
+type Detail = "week" | "revenue" | "expiring";
 
 export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => void }) {
   const [d, setD] = useState<Dashboard | null>(null);
@@ -25,6 +22,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const [auto, setAuto] = useState(true);
   const [keepBusy, setKeepBusy] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
   // חזרה מתשלום בדיקה
   const [testOrder] = useState(() => {
     const paid = takeReturnParam("paid");
@@ -103,21 +101,22 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   return (
     <main id="main" className="page">
       <div className="page-header">
-        <h1>{greeting()}{name ? `, ${name.split(" ")[0]}` : ""}</h1>
+        <h1>{greetingText(name)}</h1>
         <p>חדר הבקרה של הסטודיו</p>
       </div>
 
-      {/* מספרים */}
+      {/* מספרים: כל קובייה היא כפתור. לחיצה ארוכה וגרירה משנה את הסדר */}
       <section aria-labelledby="kpis">
         <h2 id="kpis" className="visually-hidden">מספרים עיקריים</h2>
-        <div className="kpi-grid">
-          <Kpi value={String(k.active_members)} label="מתאמנים פעילים" onClick={() => go("members")} />
-          <Kpi value={String(k.pending_members)} label="ממתינות לאישור" alert={k.pending_members > 0} onClick={() => go("members")} />
-          <Kpi value={String(k.active_cards)} label="כרטיסיות בתוקף" />
-          <Kpi value={formatMoney(k.revenue_month)} label="הכנסות החודש" />
-          <Kpi value={String(k.visits_month)} label="כניסות החודש" />
-          <Kpi value={String(k.classes_week)} label="שיעורים בשבוע הקרוב" onClick={() => go("classes")} />
-        </div>
+        <KpiGrid tiles={[
+          { id: "members", value: String(k.active_members), label: "מתאמנים פעילים", onClick: () => go("members") },
+          { id: "pending", value: String(k.pending_members), label: "ממתינות לאישור", alert: k.pending_members > 0, onClick: () => go("members") },
+          { id: "week", value: String(k.classes_week), label: "שיעורים בשבוע הקרוב", onClick: () => setDetail("week") },
+          { id: "revenue", value: formatMoney(k.revenue_month), label: "הכנסות החודש", onClick: () => setDetail("revenue") },
+          { id: "expiring", value: String(d.expiring.length), label: "כרטיסיות שעומדות להיגמר", alert: d.expiring.length > 0, onClick: () => setDetail("expiring") },
+          { id: "cards", value: String(k.active_cards), label: "כרטיסיות בתוקף", onClick: () => go("members") },
+          { id: "visits", value: String(k.visits_month), label: "כניסות החודש", onClick: () => go("classes") },
+        ]} />
       </section>
 
       {testState === "waiting" && <p className="notice notice--info" role="status">תשלום הבדיקה עבר. מחכים לאישור ממורנינג…</p>}
@@ -168,22 +167,51 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
 
       <PendingOrders onChanged={load} />
 
-      {/* השבוע הקרוב */}
-      <Collapse id="cr-week" title="השבוע הקרוב" meta={`${d.upcoming.filter((s) => s.status === "scheduled").length} שיעורים`} defaultOpen>
+      {/* פעילות */}
+      <Collapse id="cr-act" title="פעילות אחרונה">
+        <div className="card">
+          {d.activity.length === 0 ? (
+            <p className="empty">עוד אין פעילות.</p>
+          ) : (
+            <ul className="feed">{d.activity.map((a, i) => <FeedItem key={i} a={a} />)}</ul>
+          )}
+        </div>
+      </Collapse>
+      <SubPage open={detail === "week"} title="השבוע הקרוב" onClose={() => setDetail(null)}>
         <div className="card">
           {d.upcoming.length === 0 ? (
             <p className="empty">אין שיעורים בשבוע הקרוב.</p>
           ) : (
             <ul className="row-list">{d.upcoming.map((s) => <WeekRow key={s.session_id} s={s} />)}</ul>
           )}
-          <button type="button" className="link-btn" onClick={() => go("classes")}>לכל השיעורים</button>
         </div>
-      </Collapse>
+        <button type="button" className="btn btn--secondary btn--block" onClick={() => { setDetail(null); go("classes"); }}>לכל השיעורים</button>
+      </SubPage>
 
-      {/* כרטיסיות שנגמרות */}
-      {d.expiring.length > 0 && (
-        <Collapse id="cr-exp" title="כרטיסיות שעומדות להיגמר" meta={String(d.expiring.length)}>
-          <div className="card">
+      <SubPage open={detail === "revenue"} title="הכנסות" onClose={() => setDetail(null)}>
+        <div className="card">
+          <RevenueBars months={d.revenue_months} />
+          {d.revenue_by_method.length > 0 && (
+            <>
+              <h2 className="section-heading" style={{ marginTop: 20 }}>החודש לפי אמצעי תשלום</h2>
+              <ul className="row-list">
+                {d.revenue_by_method.map((m) => (
+                  <li key={m.method} className="row-head">
+                    <span>{METHOD_LABEL[m.method] ?? m.method}</span>
+                    <span>{formatMoney(m.total)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </SubPage>
+
+      <SubPage open={detail === "expiring"} title="כרטיסיות שעומדות להיגמר" onClose={() => setDetail(null)}>
+        <div className="card">
+          {d.expiring.length === 0 ? (
+            <p className="empty">אין כרגע כרטיסיות שעומדות להיגמר.</p>
+          ) : (
             <ul className="row-list">
               {d.expiring.map((e) => (
                 <li key={e.entitlement_id}>
@@ -197,32 +225,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
                 </li>
               ))}
             </ul>
-          </div>
-        </Collapse>
-      )}
-
-      {/* הכנסות */}
-      <Collapse id="cr-rev" title="הכנסות" meta={`החודש ${formatMoney(k.revenue_month)}`}>
-        <div className="card">
-          <RevenueBars months={d.revenue_months} />
-          {d.revenue_by_method.length > 0 && (
-            <p className="row-sub" style={{ marginTop: ".75rem" }}>
-              החודש: {d.revenue_by_method.map((m) => `${METHOD_LABEL[m.method] ?? m.method} ${formatMoney(m.total)}`).join(" · ")}
-            </p>
           )}
         </div>
-      </Collapse>
+      </SubPage>
 
-      {/* פעילות */}
-      <Collapse id="cr-act" title="פעילות אחרונה">
-        <div className="card">
-          {d.activity.length === 0 ? (
-            <p className="empty">עוד אין פעילות.</p>
-          ) : (
-            <ul className="feed">{d.activity.map((a, i) => <FeedItem key={i} a={a} />)}</ul>
-          )}
-        </div>
-      </Collapse>
       <PushCard />
 
       <SystemStatus />
@@ -236,10 +242,108 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   );
 }
 
-function Kpi({ value, label, alert, onClick }: { value: string; label: string; alert?: boolean; onClick?: () => void }) {
-  const cls = `kpi${alert ? " kpi--alert" : ""}`;
-  const body = (<><span className="kpi-value">{value}</span><span className="kpi-label">{label}</span></>);
-  return onClick ? <button type="button" className={cls} onClick={onClick}>{body}</button> : <div className={cls}>{body}</div>;
+interface Tile { id: string; value: string; label: string; alert?: boolean; onClick: () => void }
+
+const ORDER_KEY = "kpi-order";
+
+function loadOrder(ids: string[]): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "[]") as string[];
+    const known = saved.filter((x) => ids.includes(x));
+    return [...known, ...ids.filter((x) => !known.includes(x))];
+  } catch {
+    return ids;
+  }
+}
+
+/** קוביות המספרים. לחיצה פותחת; לחיצה ארוכה וגרירה מזיזה את הקובייה. */
+function KpiGrid({ tiles }: { tiles: Tile[] }) {
+  const ids = tiles.map((t) => t.id);
+  const [order, setOrder] = useState<string[]>(() => loadOrder(ids));
+  const [dragging, setDragging] = useState<string | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; timer: number; active: boolean; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  // בזמן גרירה המסך לא גולל
+  useEffect(() => {
+    const stop = (e: TouchEvent) => { if (drag.current?.active) e.preventDefault(); };
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => document.removeEventListener("touchmove", stop);
+  }, []);
+
+  const byId = new Map(tiles.map((t) => [t.id, t]));
+  const shown = order.filter((id) => byId.has(id));
+
+  function down(e: PointerEvent, id: string) {
+    if (e.button !== 0) return;
+    const timer = window.setTimeout(() => {
+      if (!drag.current) return;
+      drag.current.active = true;
+      setDragging(id);
+      navigator.vibrate?.(15);
+    }, 450);
+    drag.current = { id, x: e.clientX, y: e.clientY, timer, active: false, moved: false };
+  }
+
+  function move(e: PointerEvent) {
+    const g = drag.current;
+    if (!g) return;
+    if (!g.active) {
+      if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) > 10) { window.clearTimeout(g.timer); drag.current = null; }
+      return;
+    }
+    const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-kpi]");
+    const target = over?.dataset.kpi;
+    if (!target || target === g.id) return;
+    g.moved = true;
+    setOrder((prev) => {
+      const next = prev.filter((x) => x !== g.id);
+      next.splice(next.indexOf(target), 0, g.id);
+      return next;
+    });
+  }
+
+  function up() {
+    const g = drag.current;
+    if (!g) return;
+    window.clearTimeout(g.timer);
+    if (g.active) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 400);
+      setDragging(null);
+      setOrder((o) => { try { localStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch { /* אין אחסון */ } return o; });
+    }
+    drag.current = null;
+  }
+
+  return (
+    <>
+      <div className={`kpi-grid${dragging ? " is-sorting" : ""}`} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        {shown.map((id) => {
+          const t = byId.get(id)!;
+          return (
+            <button
+              key={id}
+              type="button"
+              data-kpi={id}
+              className={`kpi kpi--btn${t.alert ? " kpi--alert" : ""}${dragging === id ? " is-dragging" : ""}`}
+              onPointerDown={(e) => down(e, id)}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => {
+                if (suppressClick.current) { suppressClick.current = false; return; }
+                t.onClick();
+              }}
+            >
+              <span className="kpi-value">{t.value}</span>
+              <span className="kpi-label">{t.label}</span>
+              <svg className="kpi-go" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          );
+        })}
+      </div>
+      <p className="kpi-hint">{dragging ? "גוררים למקום החדש ומשחררים" : "לחיצה ארוכה וגרירה משנה את סדר הקוביות"}</p>
+    </>
+  );
 }
 
 function WeekRow({ s }: { s: DashboardSession }) {

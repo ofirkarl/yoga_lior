@@ -63,3 +63,11 @@ export const METHOD_LABEL: Record<string, string> = {
 /** "א׳ 18:30" — יום ושעה קצרים */
 const shortWeekday = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", weekday: "short" });
 export const formatShortWhen = (iso: string) => `${shortWeekday.format(new Date(iso))} ${formatTime(iso)}`;
+
+/** "צהריים טובים, דנה" — שורת הפתיחה בראש כל מסך */
+export function greetingText(name?: string | null): string {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", hour12: false }).format(new Date()));
+  const g = h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
+  const first = (name ?? "").trim().split(/\s+/)[0];
+  return first ? `${g}, ${first}` : g;
+}

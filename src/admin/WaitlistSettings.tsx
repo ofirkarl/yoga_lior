@@ -89,7 +89,7 @@ export function WaitlistSettings() {
 
   return (
     <section aria-labelledby="wl-settings">
-      <div className="section-title"><h2 id="wl-settings">הגדרות</h2></div>
+      <div className="section-title"><h2 id="wl-settings">כללי</h2></div>
       <div className="card settings-panel">
       <Collapse id="set-ann" variant="group" title="הודעה למתאמנים" meta={savedAnn.text ? "מוצגת" : "אין"}>
         <div className="stack">

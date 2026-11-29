@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
 import type { AdminSession } from "../lib/types";
-import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
+import { Collapse, Field, GearIcon, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { WaitlistSettings } from "./WaitlistSettings";
 import { SessionEditor } from "./SessionEditor";
 import { Templates } from "./Templates";
@@ -22,6 +22,7 @@ export function Classes() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ s: AdminSession | null } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -36,6 +37,10 @@ export function Classes() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const upcoming = useMemo(
+    () => (sessions ?? []).filter((s) => s.status === "scheduled" && new Date(s.starts_at).getTime() > Date.now()),
+    [sessions],
+  );
   const byDay = useMemo(() => {
     const map = new Map<string, AdminSession[]>();
     for (const s of sessions ?? []) map.set(dayKey(s.starts_at), [...(map.get(dayKey(s.starts_at)) ?? []), s]);
@@ -92,14 +97,16 @@ export function Classes() {
 
   return (
     <main id="main" className="page">
-      <div className="page-header">
-        <h1>שיעורים</h1>
-        <p>יומיים אחורה וחודש קדימה. שיעורים קבועים נפתחים אוטומטית כל לילה לחודש קדימה.</p>
-      </div>
-      <div className="btn-row" style={{ marginTop: 0 }}>
-        <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור חד-פעמי או סדנה</button>
-        <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
-      </div>
+      <header className="hello">
+        <div>
+          <h1>שיעורים</h1>
+          <p className="hello-date" style={{ margin: "4px 0 0" }}>יומיים אחורה וחודש קדימה</p>
+        </div>
+        <button type="button" className="settings-btn" onClick={() => setSettingsOpen(true)}>
+          <GearIcon />
+          הגדרות
+        </button>
+      </header>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -157,9 +164,6 @@ export function Classes() {
 
                 {!cancelled && !past && (
                   <div className="btn-row">
-                    <button type="button" className="btn btn--ghost" onClick={() => setEditing({ s })}>
-                      עריכה<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
-                    </button>
                     <button type="button" className="btn btn--danger" onClick={() => { setReason(low ? "אין מספיק נרשמים" : ""); setCancelling(s); }}>
                       ביטול השיעור<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
                     </button>
@@ -188,9 +192,36 @@ export function Classes() {
           </div>
         )}
       </Sheet>
+      <SubPage open={settingsOpen} title="הגדרות שיעורים" onClose={() => setSettingsOpen(false)}>
+        <div className="btn-row" style={{ marginTop: 0 }}>
+          <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור חד-פעמי או סדנה</button>
+          <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
+        </div>
+        <p className="row-sub" style={{ margin: "8px 4px 0" }}>שיעורים קבועים נפתחים לבד כל לילה, לחודש קדימה.</p>
+
+        <Collapse id="cls-single" title="עריכת שיעור בודד" meta={`${upcoming.length} קרובים`}>
+          <div className="card">
+            {upcoming.length === 0 ? <p className="empty">אין שיעורים קרובים.</p> : (
+              <ul className="row-list">
+                {upcoming.map((s) => (
+                  <li key={s.id} className="row-head">
+                    <span>
+                      <strong>{formatDay(s.starts_at)} {formatTime(s.starts_at)}</strong>
+                      <span className="row-sub" style={{ display: "block" }}>{s.title}{s.kind === "workshop" ? " · סדנה" : ""}</span>
+                    </span>
+                    <button type="button" className="btn btn--ghost" onClick={() => setEditing({ s })}>
+                      עריכה<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Collapse>
+        <Templates onChanged={load} />
+        <WaitlistSettings />
+      </SubPage>
       <SessionEditor session={editing?.s ?? null} open={!!editing} onClose={() => setEditing(null)} onSaved={load} />
-      <Templates onChanged={load} />
-      <WaitlistSettings />
     </main>
   );
 }

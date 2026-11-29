@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDate, formatDay, formatMoney, formatTime } from "../lib/format";
+import { dayKey, formatDate, formatDay, formatMoney, formatTime, greetingText } from "../lib/format";
 import type { Entitlement, Order, Profile, ShopProduct } from "../lib/types";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
@@ -183,9 +183,12 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
 
   return (
     <main id="main" className="page">
-      <div className="page-header">
-        <h1>הכרטיסייה</h1>
-      </div>
+      <header className="hello">
+        <div>
+          <p className="hello-date">{greetingText(profile.full_name)}</p>
+          <h1>הכרטיסייה</h1>
+        </div>
+      </header>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 

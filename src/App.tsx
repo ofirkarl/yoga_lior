@@ -13,6 +13,7 @@ import { Schedule } from "./screens/Schedule";
 import { MyClasses } from "./screens/MyClasses";
 import { MyCard } from "./screens/MyCard";
 import { ControlRoom, type AdminTab } from "./admin/ControlRoom";
+import { useNavTab } from "./lib/backNav";
 import { Shop } from "./admin/Shop";
 import { Members } from "./admin/Members";
 import { Classes } from "./admin/Classes";
@@ -90,6 +91,9 @@ function Gate() {
   return <Main profile={profile} onProfileSaved={loadProfile} onUpdateHealth={() => setShowHealth(true)} />;
 }
 
+const isTab = (t: string) => TABS.some((x) => x.id === t);
+const isAdminTab = (t: string) => ADMIN_TABS.some((x) => x.id === t);
+
 /** לשונית פתיחה מהקישור (לחיצה על התראה על מקום שהתפנה מובילה ל-?tab=mine) */
 function initialTab(): Tab {
   const t = new URLSearchParams(window.location.search).get("tab");
@@ -98,7 +102,7 @@ function initialTab(): Tab {
 }
 
 function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; onProfileSaved: () => void; onUpdateHealth: () => void }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useNavTab<Tab>(initialTab, isTab, "schedule");
   const [refreshKey, setRefreshKey] = useState(0);
   const [balance, setBalance] = useState<Balance | null>(null);
   const bump = () => setRefreshKey((k) => k + 1);
@@ -118,7 +122,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
   return (
     <>
       {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} />}
-      {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} />}
+      {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} />}
       {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} />}
       <nav className="tabbar" aria-label="ניווט ראשי">
         <ul>
@@ -157,7 +161,7 @@ function initialAdminTab(): AdminTab {
 }
 
 function AdminMain({ profile }: { profile: Profile }) {
-  const [tab, setTab] = useState<AdminTab>(initialAdminTab);
+  const [tab, setTab] = useNavTab<AdminTab>(initialAdminTab, isAdminTab, "room");
 
   useEffect(() => {
     registerServiceWorker();

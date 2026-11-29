@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
+import { dayKey, formatDay, formatDeadline, formatTime, greetingText } from "../lib/format";
 import type { MyBooking } from "../lib/types";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
 
-export function MyClasses({ refreshKey, onChanged, balance }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode }) {
+export function MyClasses({ refreshKey, onChanged, balance, name }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode; name?: string }) {
   const toast = useToast();
   const [rows, setRows] = useState<MyBooking[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,10 +73,13 @@ export function MyClasses({ refreshKey, onChanged, balance }: { refreshKey: numb
 
   return (
     <main id="main" className="page">
-      <div className="page-header page-header--row">
-        <h1>השיעורים שלי</h1>
+      <header className="hello">
+        <div>
+          <p className="hello-date">{greetingText(name)}</p>
+          <h1>השיעורים שלי</h1>
+        </div>
         {balance}
-      </div>
+      </header>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
