@@ -10,6 +10,7 @@
 //      { "event": "class_cancelled_members", "session_id": "<uuid>" }            → למי שהיו רשומים
 //      { "event": "class_cancelled_admin", "session_id": "<uuid>", "user_ids": [...] } → ליאור ביטלה: למי שהיו רשומים
 //      { "event": "class_moved", "session_id": "<uuid>", "old_starts_at": "...", "user_ids": [...] } → שינוי מועד
+//      { "event": "waitlist_auto_booked", "booking_id": "<uuid>" } → נרשמה אוטומטית מרשימת ההמתנה
 //   ליאור בוחרת בהגדרות אילו סוגים יוצאים (settings.notify_prefs, מפתח שחסר = פעיל).
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
     // סוג התראה שליאור כיבתה לא יוצא
     const PREF: Record<string, string> = {
       new_signup: "signup", new_order: "order", order_paid: "paid", class_auto_cancelled: "auto_cancel",
-      waitlist_offer: "waitlist", class_cancelled_members: "cancelled", class_cancelled_admin: "cancelled", class_moved: "moved",
+      waitlist_offer: "waitlist", waitlist_auto_booked: "waitlist", class_cancelled_members: "cancelled", class_cancelled_admin: "cancelled", class_moved: "moved",
     };
     const prefKey = PREF[String(body.event)];
     if (prefKey) {
@@ -135,6 +136,21 @@ Deno.serve(async (req) => {
           url: "/?tab=mine",
           tag: `offer-${body.booking_id}`,
         };
+      targetUsers = [b.user_id];
+    } else if (body.event === "waitlist_auto_booked" && typeof body.booking_id === "string") {
+      const { data: b } = await admin
+        .from("bookings")
+        .select("user_id, status, session:class_sessions!inner(title, starts_at, status)")
+        .eq("id", body.booking_id)
+        .maybeSingle();
+      const s = b?.session as unknown as { title: string; starts_at: string; status: string } | undefined;
+      if (!b || !s || b.status !== "booked" || s.status !== "scheduled") return reply(200, { sent: 0, skipped: "not_booked" });
+      payload = {
+        title: "נכנסת לשיעור",
+        body: `${s.title}, ${whenText(s.starts_at)}. התפנה מקום ונרשמת אוטומטית מרשימת ההמתנה. הכניסה ירדה מהכרטיסייה.`,
+        url: "/?tab=mine",
+        tag: `autobook-${body.booking_id}`,
+      };
       targetUsers = [b.user_id];
     } else if (body.event === "order_paid" && typeof body.order_id === "string") {
       // תשלום מקוון שאושר: ליאור לא צריכה לעשות כלום, רק לדעת

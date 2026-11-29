@@ -95,8 +95,15 @@ const isTab = (t: string) => TABS.some((x) => x.id === t);
 const isAdminTab = (t: string) => ADMIN_TABS.some((x) => x.id === t);
 
 /** לשונית פתיחה מהקישור (לחיצה על התראה על מקום שהתפנה מובילה ל-?tab=mine) */
+let startTab: string | null | undefined;
+/** הלשונית מהקישור נקראת פעם אחת, גם אם React קורא לפונקציה פעמיים */
+function tabFromUrl(): string | null {
+  if (startTab === undefined) startTab = new URLSearchParams(window.location.search).get("tab");
+  return startTab;
+}
+
 function initialTab(): Tab {
-  const t = new URLSearchParams(window.location.search).get("tab");
+  const t = tabFromUrl();
   if (t) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
   return TABS.some((x) => x.id === t) ? (t as Tab) : "schedule";
 }
@@ -155,7 +162,7 @@ const ADMIN_TABS: { id: AdminTab; label: string; Icon: () => ReactElement }[] = 
 
 /** לשונית פתיחה מהקישור (למשל לחיצה על התראה מובילה ל-?tab=members) */
 function initialAdminTab(): AdminTab {
-  const t = new URLSearchParams(window.location.search).get("tab");
+  const t = tabFromUrl();
   if (t) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
   return ADMIN_TABS.some((x) => x.id === t) ? (t as AdminTab) : "room";
 }

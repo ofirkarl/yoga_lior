@@ -3,8 +3,9 @@ import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { formatDay, formatMoney, formatTime } from "../lib/format";
 import type { AttendMode, ProductInput, ShelfProduct } from "../lib/types";
-import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
+import { Field, Loading, NumberSelect, Sheet, useAsk, useToast } from "../components/ui";
 
+const ENTRY_OPTIONS = [...Array.from({ length: 20 }, (_, i) => i + 1), 24, 30, 40, 50];
 const VALIDITY = [7, 14, 30, 42, 60, 90, 120, 180, 365];
 
 function validityText(d: number): string {
@@ -253,7 +254,7 @@ export function Shop() {
                 </label>
                 {!d.unlimited && (
                   <Field label="מספר כניסות">
-                    {({ id }) => <input id={id} className="input input--ltr" inputMode="numeric" value={d.entries} onChange={(e) => set({ entries: e.target.value.replace(/\D/g, "") })} required />}
+                    {({ id }) => <NumberSelect id={id} value={Number(d.entries) || 1} options={ENTRY_OPTIONS} onChange={(n) => set({ entries: String(n) })} label={(n) => (n === 1 ? "כניסה אחת" : `${n} כניסות`)} />}
                   </Field>
                 )}
                 <Field label="תוקף מיום הרכישה">

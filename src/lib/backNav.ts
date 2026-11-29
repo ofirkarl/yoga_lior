@@ -63,11 +63,10 @@ export function onTabPop(handler: (tab: string | null) => void): () => void {
 
 /** לשונית שמסונכרנת עם "חזרה" של הטלפון */
 export function useNavTab<T extends string>(initial: () => T, valid: (t: string) => boolean, home: T): [T, (t: T) => void] {
-  const [tab, set] = useState<T>(() => {
-    const t = initial();
-    initTab(t);
-    return t;
-  });
+  const [tab, set] = useState<T>(initial);
+  // רושמים את הלשונית ההתחלתית בהיסטוריה פעם אחת, אחרי שהיא נקבעה
+  const first = useRef(tab);
+  useEffect(() => { initTab(first.current); }, []);
   useEffect(() => onTabPop((t) => set(t && valid(t) ? (t as T) : home)), [valid, home]);
   const go = useCallback((t: T) => {
     set(t);

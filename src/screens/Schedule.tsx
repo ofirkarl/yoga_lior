@@ -63,7 +63,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     api.getAnnouncement()
-      .then((a) => setNote(a.text && (!a.until || a.until >= dayKey(new Date().toISOString())) ? a.text : null))
+      .then((a) => setNote(a.on !== false && a.text && (!a.until || a.until >= dayKey(new Date().toISOString())) ? a.text : null))
       .catch(() => {});
   }, []);
 

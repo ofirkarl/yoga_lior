@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import type { ClassTemplate, TemplateInput } from "../lib/types";
-import { Collapse, Field, Sheet, useToast } from "../components/ui";
+import { Collapse, Field, NumberSelect, range, Sheet, STUDIO_MAX, useToast } from "../components/ui";
 
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const DURATIONS = [45, 60, 75, 90, 120];
@@ -109,10 +109,10 @@ export function Templates({ onChanged }: { onChanged: () => void }) {
             </Field>
             <div className="field-pair">
               <Field label="מינימום">
-                {({ id }) => <input id={id} className="input input--ltr" type="number" min={0} max={50} value={t.min_participants} onChange={(e) => set({ min_participants: Number(e.target.value) })} />}
+                {({ id }) => <NumberSelect id={id} value={t.min_participants} options={range(0, t.max_participants)} onChange={(n) => set({ min_participants: n })} />}
               </Field>
               <Field label="מקומות בסטודיו">
-                {({ id }) => <input id={id} className="input input--ltr" type="number" min={1} max={50} value={t.max_participants} onChange={(e) => set({ max_participants: Number(e.target.value) })} />}
+                {({ id }) => <NumberSelect id={id} value={t.max_participants} options={range(1, STUDIO_MAX)} onChange={(n) => set({ max_participants: n, min_participants: Math.min(t.min_participants, n) })} />}
               </Field>
             </div>
             <label className="checkbox-line">

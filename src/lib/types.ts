@@ -197,6 +197,7 @@ export interface SessionInput {
 export interface Announcement {
   text: string | null;
   until: string | null;
+  on?: boolean;
 }
 
 export interface DashboardSession {

@@ -47,14 +47,14 @@ export function WaitlistSettings() {
   const [testing, setTesting] = useState(false);
   const [notify, setNotify] = useState<Record<string, boolean>>({});
   const [savedNotify, setSavedNotify] = useState<Record<string, boolean>>({});
-  const [ann, setAnn] = useState<Announcement>({ text: "", until: "" });
-  const [savedAnn, setSavedAnn] = useState<Announcement>({ text: "", until: "" });
+  const [ann, setAnn] = useState<Announcement>({ text: "", until: "", on: true });
+  const [savedAnn, setSavedAnn] = useState<Announcement>({ text: "", until: "", on: true });
   const toast = useToast();
 
   useEffect(() => {
     api.getClassRules().then((r) => { setRules(r); setSavedRules(r); }).catch((e) => toast(errorMessage(e)));
     api.getNotifyPrefs().then((n) => { setNotify(n); setSavedNotify(n); }).catch(() => {});
-    api.getAnnouncement().then((a) => { const v = { text: a.text ?? "", until: a.until ?? "" }; setAnn(v); setSavedAnn(v); }).catch(() => {});
+    api.getAnnouncement().then((a) => { const v = { text: a.text ?? "", until: a.until ?? "", on: a.on !== false }; setAnn(v); setSavedAnn(v); }).catch(() => {});
     api.getOnlinePayments().then((p) => { setPay(p); setSavedPay(p); }).catch(() => {});
     api.getWaitlistTiming()
       .then((t) => { setHold(t.hold); setOpen(t.open); setSaved(t); })
@@ -68,7 +68,7 @@ export function WaitlistSettings() {
   const phoneOk = cleanPhone === "" || /^\+?[0-9]{9,15}$/.test(cleanPhone);
   const rulesDirty = !!rules && !!savedRules && !sameRules(rules, savedRules);
   const payDirty = !!pay && !!savedPay && (pay.on !== savedPay.on || pay.docType !== savedPay.docType);
-  const annDirty = (ann.text ?? "").trim() !== (savedAnn.text ?? "").trim() || (ann.until ?? "") !== (savedAnn.until ?? "");
+  const annDirty = (ann.text ?? "").trim() !== (savedAnn.text ?? "").trim() || (ann.until ?? "") !== (savedAnn.until ?? "") || (ann.on !== false) !== (savedAnn.on !== false);
   const on = (k: string) => notify[k] !== false;
   const notifyDirty = NOTIFY_KEYS.some(({ key }) => (notify[key] !== false) !== (savedNotify[key] !== false));
   const dirty = notifyDirty || annDirty || hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
@@ -83,8 +83,8 @@ export function WaitlistSettings() {
         setSavedNotify(full);
       }
       if (annDirty) {
-        await api.setAnnouncement({ text: (ann.text ?? "").trim(), until: ann.until || null });
-        setSavedAnn({ text: (ann.text ?? "").trim(), until: (ann.text ?? "").trim() ? ann.until : "" });
+        await api.setAnnouncement({ text: (ann.text ?? "").trim(), until: ann.until || null, on: ann.on !== false });
+        setSavedAnn({ text: (ann.text ?? "").trim(), until: (ann.text ?? "").trim() ? ann.until : "", on: ann.on !== false });
       }
       if (cleanPhone !== savedPhone) {
         await api.setContactPhone(cleanPhone || null);
@@ -111,9 +111,16 @@ export function WaitlistSettings() {
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">כללי</h2></div>
       <div className="card settings-panel">
-      <Collapse id="set-ann" variant="group" title="הודעה למתאמנים" meta={savedAnn.text ? "מוצגת" : "אין"}>
+      <Collapse id="set-ann" variant="group" title="הודעה למתאמנים" meta={!savedAnn.text ? "אין" : savedAnn.on === false ? "כבויה" : "מוצגת"}>
         <div className="stack">
-          <Field label="הודעה שמופיעה בראש לוח השיעורים" hint="למשל חופשה, שינוי שעות או סדנה מיוחדת. משאירים ריק כדי להוריד.">
+          <label className="checkbox-line">
+            <input type="checkbox" checked={ann.on !== false} onChange={(e) => setAnn({ ...ann, on: e.target.checked })} />
+            <span>
+              להציג את ההודעה למתאמנים
+              <span className="row-sub" style={{ display: "block" }}>כשהמתג כבוי ההודעה לא מוצגת, והטקסט נשמר לפעם הבאה.</span>
+            </span>
+          </label>
+          <Field label="הודעה שמופיעה בראש לוח השיעורים" hint="למשל חופשה, שינוי שעות או סדנה מיוחדת.">
             {({ id, describedBy }) => (
               <textarea id={id} className="input" rows={3} maxLength={500} value={ann.text ?? ""} aria-describedby={describedBy}
                 onChange={(e) => setAnn({ ...ann, text: e.target.value })} />

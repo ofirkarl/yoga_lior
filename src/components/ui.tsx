@@ -264,3 +264,20 @@ export function SubPage(props: { open: boolean; title: string; onClose: () => vo
     </div>
   );
 }
+
+/** בחירת מספר מתפריט גלילה, בטווח שמתאים לשדה (במקום הקלדה חופשית) */
+export function NumberSelect(props: {
+  id: string; value: number; options: number[]; onChange: (n: number) => void; label?: (n: number) => string; describedBy?: string;
+}) {
+  const opts = props.options.includes(props.value) ? props.options : [...props.options, props.value].sort((a, b) => a - b);
+  return (
+    <select id={props.id} className="select" value={props.value} aria-describedby={props.describedBy}
+      onChange={(e) => props.onChange(Number(e.target.value))}>
+      {opts.map((n) => <option key={n} value={n}>{props.label ? props.label(n) : n}</option>)}
+    </select>
+  );
+}
+
+/** מספר המזרונים בסטודיו: הגבול העליון לבחירת מקומות */
+export const STUDIO_MAX = 8;
+export const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);

@@ -777,4 +777,18 @@ select t.ok((select count(*) from net.requests where body->>'event' = 'class_can
   and body->'user_ids' ? '00000000-0000-0000-0000-0000000000d1') = 1, 'ביטול ידני שולח הודעה לנרשמת');
 select t.ok((select notify_prefs = '{"paid": false}' from settings), 'ליאור בוחרת אילו התראות יוצאות');
 
+-- ===== הרשמה אוטומטית מרשימת ההמתנה שולחת התראה =====
+insert into class_sessions (id, title, starts_at, duration_min, min_participants, max_participants, cancel_deadline)
+values ('00000000-0000-0000-0000-0000000005a1', 'בדיקת אוטומטי', now() + interval '3 days', 60, 0, 1, now() + interval '2 days');
+insert into bookings (session_id, user_id, mode, status) values ('00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-00000000000a', 'studio', 'booked');
+insert into entitlements (user_id, title, mode, entries_total, entries_left, valid_from, valid_until)
+values ('00000000-0000-0000-0000-0000000000a2', 'בדיקה', 'studio', 2, 2, current_date, current_date + 30);
+insert into bookings (id, session_id, user_id, mode, status, auto_enroll)
+values ('00000000-0000-0000-0000-0000000005b1', '00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-0000000000a2', 'studio', 'waitlist', true);
+update bookings set status = 'cancelled' where session_id = '00000000-0000-0000-0000-0000000005a1' and user_id = '00000000-0000-0000-0000-00000000000a';
+select promote_waitlist('00000000-0000-0000-0000-0000000005a1');
+select t.ok((select status = 'booked' from bookings where id = '00000000-0000-0000-0000-0000000005b1'), 'מי שנרשמה אוטומטית נכנסה לשיעור');
+select t.ok((select count(*) from net.requests where body->>'event' = 'waitlist_auto_booked'
+  and body->>'booking_id' = '00000000-0000-0000-0000-0000000005b1') = 1, 'ונשלחה לה התראה שהיא בפנים');
+
 \echo 'כל הבדיקות עברו'

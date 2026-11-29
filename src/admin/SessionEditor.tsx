@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatTime } from "../lib/format";
 import type { AdminSession, SessionInput } from "../lib/types";
-import { Field, Sheet, useAsk, useToast } from "../components/ui";
+import { Field, NumberSelect, range, Sheet, STUDIO_MAX, useAsk, useToast } from "../components/ui";
 
 const DURATIONS = [45, 60, 75, 90, 120, 150, 180, 240];
 
@@ -137,10 +137,10 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
         </Field>
         <div className="field-pair">
           <Field label="מינימום">
-            {({ id }) => <input id={id} className="input input--ltr" type="number" min={0} max={50} value={d.min} onChange={(e) => set({ min: Number(e.target.value) })} />}
+            {({ id }) => <NumberSelect id={id} value={d.min} options={range(0, d.max)} onChange={(n) => set({ min: n })} />}
           </Field>
           <Field label="מקומות בסטודיו" error={d.max < booked ? `כבר רשומים ${booked}` : undefined}>
-            {({ id }) => <input id={id} className="input input--ltr" type="number" min={1} max={200} value={d.max} onChange={(e) => set({ max: Number(e.target.value) })} />}
+            {({ id }) => <NumberSelect id={id} value={d.max} options={range(Math.max(1, booked), STUDIO_MAX)} onChange={(n) => set({ max: n, min: Math.min(d.min, n) })} />}
           </Field>
         </div>
         <label className="checkbox-line">

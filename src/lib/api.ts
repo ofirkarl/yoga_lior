@@ -388,12 +388,12 @@ export const api = {
 
   // ---------- הודעה מיוחדת ----------
   async getAnnouncement(): Promise<Announcement> {
-    const r = must(await supabase.from("settings").select("announcement, announcement_until").single()) as { announcement: string | null; announcement_until: string | null };
-    return { text: r.announcement, until: r.announcement_until };
+    const r = must(await supabase.from("settings").select("announcement, announcement_until, announcement_on").single()) as { announcement: string | null; announcement_until: string | null; announcement_on: boolean };
+    return { text: r.announcement, until: r.announcement_until, on: r.announcement_on };
   },
 
   async setAnnouncement(a: Announcement): Promise<void> {
-    must(await supabase.rpc("admin_set_announcement", { p_text: a.text ?? "", p_until: a.until || null }));
+    must(await supabase.rpc("admin_set_announcement", { p_text: a.text ?? "", p_until: a.until || null, p_on: a.on !== false }));
   },
 
   async getAdminSessions(from: Date, to: Date): Promise<AdminSession[]> {
