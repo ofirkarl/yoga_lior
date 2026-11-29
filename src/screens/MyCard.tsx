@@ -6,6 +6,7 @@ import type { Entitlement, Order, Profile, ShopProduct } from "../lib/types";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
 import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
+import { takeReturnParam } from "../lib/returnParams";
 
 /** "שבוע", "6 שבועות", "חודשיים" */
 function validityText(days: number): string {
@@ -42,12 +43,25 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   const [choosing, setChoosing] = useState<ShopProduct | null>(null);
   const [placed, setPlaced] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(false);
+  // חזרה מדף התשלום: מחכים לאישור ממורנינג (בדרך כלל כמה שניות)
+  const [returned] = useState(() => {
+    const paid = takeReturnParam("paid");
+    const fail = takeReturnParam("payfail");
+    return paid ? { id: paid, ok: true } : fail ? { id: fail, ok: false } : null;
+  });
+  const [payState, setPayState] = useState<"waiting" | "paid" | "slow" | "failed" | null>(
+    returned ? (returned.ok ? "waiting" : "failed") : null,
+  );
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [e, s, o, c] = await Promise.all([api.getMyEntitlements(), api.getShop(), api.getMyOrders(), api.getContactPhone()]);
-      setEnts(e); setShop(s); setOrders(o); setPhoneForPay(c);
+      const [e, s, o, c, op] = await Promise.all([
+        api.getMyEntitlements(), api.getShop(), api.getMyOrders(), api.getContactPhone(),
+        api.getOnlinePayments().catch(() => ({ on: false, docType: 320 as const })),
+      ]);
+      setEnts(e); setShop(s); setOrders(o); setPhoneForPay(c); setOnline(op.on);
     } catch (e) {
       setError(errorMessage(e));
       setEnts((x) => x ?? []);
@@ -55,6 +69,27 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     }
   }, []);
   useEffect(() => { load(); }, [load, refreshKey]);
+
+  useEffect(() => {
+    if (!returned?.ok) return;
+    let stop = false;
+    const started = Date.now();
+    const tick = async () => {
+      if (stop) return;
+      const st = await api.getOrderStatus(returned.id).catch(() => null);
+      if (st === "paid") {
+        setPayState("paid");
+        await load();
+        onChanged?.();
+        return;
+      }
+      if (Date.now() - started > 90_000) { setPayState("slow"); return; }
+      window.setTimeout(tick, 3000);
+    };
+    tick();
+    return () => { stop = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned]);
 
   const today = dayKey(new Date().toISOString());
   const active = (ents ?? []).filter((e) => e.status === "active" && e.valid_until >= today);
@@ -80,11 +115,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     if (!choosing) return;
     setBusy(true);
     try {
-      const o = await api.createOrder(choosing.id);
-      if (o.payment_url) {
-        window.location.href = o.payment_url; // דף התשלום של Grow, כשיחובר
+      if (online) {
+        window.location.href = await api.startCheckout(choosing.id); // דף התשלום של מורנינג
         return;
       }
+      const o = await api.createOrder(choosing.id);
       setPlaced(o);
       setChoosing(null);
       await load();
@@ -92,6 +127,14 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       toast(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function payNow(o: Order) {
+    try {
+      window.location.href = await api.startCheckout(o.product_id);
+    } catch (e) {
+      toast(errorMessage(e));
     }
   }
 
@@ -128,6 +171,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         active.map((e) => <Ticket key={e.id} e={e} today={today} />)
       )}
 
+      {payState === "waiting" && <p className="notice notice--info" role="status">התשלום עבר. מחכים לאישור, זה לוקח כמה שניות…</p>}
+      {payState === "paid" && <p className="notice notice--ok" role="status">התשלום התקבל והכרטיסייה פתוחה. קבלה נשלחה גם למייל.</p>}
+      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם התשלום ירד, הכרטיסייה תיפתח לבד בדקות הקרובות.</p>}
+      {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. אפשר לנסות שוב.</p>}
+
       {pending.map((o) => (
         <section key={o.id} className="card order-pending" aria-label={`הזמנה ממתינה: ${o.title}`}>
           <div className="row-head">
@@ -135,16 +183,16 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
             <span className="tag tag--attention">ממתינה לתשלום</span>
           </div>
           <p className="quiet" style={{ margin: ".25rem 0 0" }}>
-            {formatMoney(o.amount_ils)}. הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל.
+            {formatMoney(o.amount_ils)}. {online ? "הכרטיסייה נפתחת מיד אחרי התשלום." : "הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל."}
           </p>
           <ol className="order-steps" aria-label="שלבי ההזמנה">
             <li className="is-done">הוזמן</li>
-            <li className="is-now">ממתין לאישור תשלום</li>
+            <li className="is-now">{online ? "ממתין לתשלום" : "ממתין לאישור תשלום"}</li>
             <li>הכרטיסייה נפתחת</li>
           </ol>
           <div className="slot-actions">
-            {o.payment_url ? (
-              <a className="btn btn--sm btn--primary" href={o.payment_url}>לתשלום</a>
+            {online ? (
+              <button type="button" className="btn btn--sm btn--primary" onClick={() => payNow(o)}>לתשלום</button>
             ) : phoneForPay ? (
               <a className="btn btn--sm btn--primary" href={whatsappLink(phoneForPay, payText(o))} target="_blank" rel="noopener noreferrer">
                 תיאום תשלום בוואטסאפ
@@ -236,9 +284,12 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
               <p className="confirm-when">{productDetail(choosing)}</p>
             </div>
             <p className="order-total"><span>לתשלום</span><strong>{formatMoney(choosing.price_ils)}</strong></p>
-            <p className="quiet">התוקף מתחיל ביום שהכרטיסייה נפתחת.</p>
+            <p className="quiet">
+              התוקף מתחיל ביום שהכרטיסייה נפתחת.
+              {online && " התשלום בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay או Google Pay), והכרטיסייה נפתחת מיד אחריו."}
+            </p>
             <div className="btn-row">
-              <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "רגע…" : "המשך לתשלום"}</button>
+              <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "פותחים את דף התשלום…" : online ? "לתשלום" : "המשך להזמנה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setChoosing(null)} disabled={busy}>חזרה</button>
             </div>
           </>

@@ -186,6 +186,11 @@ export const api = {
   /* ---------- ניהול ---------- */
   async deleteMember() { return "deleted" as const; },
   async setArchived() {},
+  async getOnlinePayments() { return { on: scenario === "pay", docType: 320 as const }; },
+  async setOnlinePayments() {},
+  async startCheckout() { await wait(); return location.pathname + "?tab=card&paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#pay"; },
+  async startTestPayment() { await wait(); return location.pathname + "?paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#admin"; },
+  async getOrderStatus() { await wait(); return "paid" as const; },
   async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
   async setClassRules() {},
   async getKeepOpen() { return [] as string[]; },

@@ -10,6 +10,7 @@ import { PushCard } from "./PushCard";
 import { PendingOrders } from "./PendingOrders";
 import { BackupCard } from "./BackupCard";
 import { SystemStatus } from "./SystemStatus";
+import { takeReturnParam } from "../lib/returnParams";
 
 export type AdminTab = "room" | "members" | "classes";
 
@@ -24,6 +25,28 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const [auto, setAuto] = useState(true);
   const [keepBusy, setKeepBusy] = useState<string | null>(null);
+  // חזרה מתשלום בדיקה
+  const [testOrder] = useState(() => {
+    const paid = takeReturnParam("paid");
+    const fail = takeReturnParam("payfail");
+    return paid ? { id: paid, ok: true } : fail ? { id: fail, ok: false } : null;
+  });
+  const [testState, setTestState] = useState<"waiting" | "paid" | "slow" | "failed" | null>(testOrder ? (testOrder.ok ? "waiting" : "failed") : null);
+
+  useEffect(() => {
+    if (!testOrder?.ok) return;
+    let stop = false;
+    const started = Date.now();
+    const tick = async () => {
+      if (stop) return;
+      const st = await api.getOrderStatus(testOrder.id).catch(() => null);
+      if (st === "paid") { setTestState("paid"); return; }
+      if (Date.now() - started > 90_000) { setTestState("slow"); return; }
+      window.setTimeout(tick, 3000);
+    };
+    tick();
+    return () => { stop = true; };
+  }, [testOrder]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -83,6 +106,11 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         <h1>{greeting()}{name ? `, ${name.split(" ")[0]}` : ""}</h1>
         <p>חדר הבקרה של הסטודיו</p>
       </div>
+
+      {testState === "waiting" && <p className="notice notice--info" role="status">תשלום הבדיקה עבר. מחכים לאישור ממורנינג…</p>}
+      {testState === "paid" && <p className="notice notice--ok" role="status">הבדיקה הצליחה: מורנינג אישרה את התשלום והפיקה מסמך. אפשר להפעיל תשלום באפליקציה בהגדרות.</p>}
+      {testState === "slow" && <p className="notice notice--error" role="alert">התשלום עבר, אבל האישור ממורנינג לא הגיע תוך דקה וחצי. כדאי לבדוק במורנינג שהמסמך הופק, ולספר לאופיר.</p>}
+      {testState === "failed" && <p className="notice notice--error" role="alert">תשלום הבדיקה לא הושלם.</p>}
 
       {/* דברים שדורשים תשומת לב */}
       {(low.length > 0 || d.pending.length > 0) && (

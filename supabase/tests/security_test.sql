@@ -662,4 +662,36 @@ select t.ok(has_health_declaration(), 'אחרי חתימה מחדש ההצהרה
 select t.ok((select count(*) from health_declarations) = 2, 'ההצהרה הקודמת נשמרת בהיסטוריה');
 reset role;
 
+-- ===== תשלום מקוון (מורנינג) =====
+select t.ok(not (select online_payments from settings), 'התשלום המקוון מתחיל כבוי');
+select t.ok(length((get_morning_config())->>'webhook_token') >= 32, 'נוצר סוד להודעות ממורנינג');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.fails($q$select get_morning_config()$q$, 'permission denied', 'מתאמנת לא רואה את סוד ההודעות');
+select t.fails($q$select complete_online_order(gen_random_uuid(), 'x', 'x', 1)$q$, 'permission denied', 'מתאמנת לא סוגרת הזמנה כשולמה');
+select t.fails($q$select admin_create_test_order()$q$, 'admin_only', 'רק מנהלת פותחת הזמנת בדיקה');
+select t.fails($q$select admin_set_online_payments(true, 320)$q$, 'admin_only', 'רק מנהלת מפעילה תשלום מקוון');
+select (create_order((select id from products where name = 'זום 4'))).id as op \gset
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_create_test_order()).id as ot \gset
+select t.ok((select amount_ils = 1 from orders where id = :'ot'), 'הזמנת בדיקה של 1 ₪');
+reset role;
+
+select t.ok((select count(*) from net.requests where body->>'event' = 'new_order'
+             and body->'order_id' = to_jsonb(:'ot'::text)) = 0, 'הזמנת בדיקה לא שולחת התראה על הזמנה חדשה');
+select t.fails(format('select complete_online_order(%L, %L, %L, 999)', :'op', 'doc-1', 'txn-1'), 'amount_mismatch', 'סכום שלא תואם להזמנה נדחה');
+select complete_online_order(:'op', 'doc-1', 'txn-1', (select amount_ils from orders where id = :'op'));
+select complete_online_order(:'op', 'doc-1', 'txn-1', (select amount_ils from orders where id = :'op'));
+select t.ok((select status = 'paid' and provider_ref = 'doc-1' from orders where id = :'op'), 'אחרי אישור ממורנינג ההזמנה שולמה');
+select t.ok((select count(*) from entitlements e join orders o on o.entitlement_id = e.id where o.id = :'op') = 1, 'הכרטיסייה נפתחה פעם אחת, גם כשההודעה הגיעה פעמיים');
+select t.ok((select method = 'grow' from payments p join orders o on o.payment_id = p.id where o.id = :'op'), 'התשלום נרשם כתשלום מקוון');
+select t.ok((select count(*) from net.requests where body->>'event' = 'order_paid') = 1, 'ליאור מקבלת הודעה אחת כשמשלמים');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_online_payments(true, 400);
+reset role;
+select t.ok((select online_payments and morning_doc_type = 400 from settings), 'ליאור מפעילה תשלום מקוון ובוחרת סוג מסמך');
+
 \echo 'כל הבדיקות עברו'

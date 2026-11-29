@@ -62,6 +62,7 @@ export interface ShopProduct {
 
 export interface Order {
   id: string;
+  product_id: string;
   title: string;
   amount_ils: number;
   status: "pending" | "paid" | "cancelled";
@@ -223,4 +224,11 @@ export interface ClassRules {
   morningTime: string;
   /** שיעור ערב: כך וכך שעות לפני */
   eveningHours: number;
+}
+
+/** תשלום מקוון דרך מורנינג */
+export interface OnlinePayments {
+  on: boolean;
+  /** 320 = חשבונית מס/קבלה (עוסק מורשה), 400 = קבלה (עוסק פטור) */
+  docType: 320 | 400;
 }

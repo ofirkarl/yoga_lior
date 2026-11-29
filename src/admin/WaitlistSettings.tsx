@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { Field, useToast } from "../components/ui";
-import type { ClassRules } from "../lib/types";
+import type { ClassRules, OnlinePayments } from "../lib/types";
 
 const HOLD = [15, 20, 30, 45, 60, 90, 120];
 const OPEN = [0, 15, 30, 45, 60, 90, 120];
@@ -32,10 +32,14 @@ export function WaitlistSettings() {
   const [savedPhone, setSavedPhone] = useState("");
   const [rules, setRules] = useState<ClassRules | null>(null);
   const [savedRules, setSavedRules] = useState<ClassRules | null>(null);
+  const [pay, setPay] = useState<OnlinePayments | null>(null);
+  const [savedPay, setSavedPay] = useState<OnlinePayments | null>(null);
+  const [testing, setTesting] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
     api.getClassRules().then((r) => { setRules(r); setSavedRules(r); }).catch((e) => toast(errorMessage(e)));
+    api.getOnlinePayments().then((p) => { setPay(p); setSavedPay(p); }).catch(() => {});
     api.getWaitlistTiming()
       .then((t) => { setHold(t.hold); setOpen(t.open); setSaved(t); })
       .catch((e) => toast(errorMessage(e)));
@@ -47,7 +51,8 @@ export function WaitlistSettings() {
   const cleanPhone = phone.replace(/[\s-]/g, "");
   const phoneOk = cleanPhone === "" || /^\+?[0-9]{9,15}$/.test(cleanPhone);
   const rulesDirty = !!rules && !!savedRules && !sameRules(rules, savedRules);
-  const dirty = hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty;
+  const payDirty = !!pay && !!savedPay && (pay.on !== savedPay.on || pay.docType !== savedPay.docType);
+  const dirty = hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
 
   async function save() {
     setBusy(true);
@@ -61,6 +66,10 @@ export function WaitlistSettings() {
         await api.setClassRules(rules);
         setSavedRules(rules);
       }
+      if (pay && payDirty) {
+        await api.setOnlinePayments(pay);
+        setSavedPay(pay);
+      }
       setSaved({ hold: hold!, open: open! });
       toast("ההגדרות נשמרו.");
     } catch (e) {
@@ -73,6 +82,41 @@ export function WaitlistSettings() {
   return (
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">הגדרות</h2></div>
+      {pay && (
+        <div className="card stack">
+          <h3 style={{ margin: 0 }}>תשלום באפליקציה</h3>
+          <p style={{ margin: 0 }}>
+            מתאמנים משלמים בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay, Google Pay), מורנינג מפיקה מסמך ושולחת אותו,
+            והכרטיסייה נפתחת לבד. כשזה כבוי, הזמנות מתואמות בוואטסאפ ומאושרות ידנית כמו היום.
+          </p>
+          <Field label="סוג המסמך שיופק">
+            {({ id }) => (
+              <select id={id} className="select" value={pay.docType} onChange={(e) => setPay({ ...pay, docType: Number(e.target.value) === 400 ? 400 : 320 })}>
+                <option value={320}>חשבונית מס/קבלה (עוסק מורשה)</option>
+                <option value={400}>קבלה (עוסק פטור)</option>
+              </select>
+            )}
+          </Field>
+          <button type="button" className="btn btn--secondary" disabled={testing} onClick={async () => {
+            setTesting(true);
+            try {
+              window.location.href = await api.startTestPayment();
+            } catch (e) {
+              toast(errorMessage(e));
+              setTesting(false);
+            }
+          }}>
+            {testing ? "פותחים את דף התשלום…" : "תשלום בדיקה של 1 ₪"}
+          </button>
+          <p className="row-sub" style={{ margin: 0 }}>
+            הבדיקה מחייבת 1 ₪ אמיתי ומפיקה מסמך אמיתי במורנינג. אחרי הבדיקה אפשר להפיק זיכוי במורנינג.
+          </p>
+          <label className="checkbox-line">
+            <input type="checkbox" checked={pay.on} onChange={(e) => setPay({ ...pay, on: e.target.checked })} />
+            <span>להפעיל תשלום באפליקציה למתאמנים</span>
+          </label>
+        </div>
+      )}
       {rules && (
         <div className="card stack">
           <h3 style={{ margin: 0 }}>קיום שיעור</h3>

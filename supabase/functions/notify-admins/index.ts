@@ -5,6 +5,7 @@
 //      { "event": "new_signup", "user_id": "<uuid>" }
 //      { "event": "waitlist_offer", "booking_id": "<uuid>" }
 //      { "event": "new_order", "order_id": "<uuid>" }
+//      { "event": "order_paid", "order_id": "<uuid>" }  → תשלום מקוון שאושר
 //      { "event": "class_auto_cancelled", "session_id": "<uuid>", "booked": 2 }  → למנהלות
 //      { "event": "class_cancelled_members", "session_id": "<uuid>" }            → למי שהיו רשומים
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
@@ -120,6 +121,23 @@ Deno.serve(async (req) => {
           tag: `offer-${body.booking_id}`,
         };
       targetUsers = [b.user_id];
+    } else if (body.event === "order_paid" && typeof body.order_id === "string") {
+      // תשלום מקוון שאושר: ליאור לא צריכה לעשות כלום, רק לדעת
+      const { data: o } = await admin
+        .from("orders")
+        .select("title, amount_ils, status, buyer:profiles!inner(full_name)")
+        .eq("id", body.order_id)
+        .maybeSingle();
+      if (!o || o.status !== "paid") return reply(200, { sent: 0, skipped: "not_paid" });
+      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "מתאמן";
+      payload = {
+        title: "תשלום התקבל",
+        body: `${buyer}: ${o.title}, ${Number(o.amount_ils).toLocaleString("he-IL")} ₪. הכרטיסייה נפתחה.`,
+        url: "/?tab=room",
+        tag: `paid-${body.order_id}`,
+      };
+      const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
+      targetUsers = (admins ?? []).map((a) => a.id);
     } else if (body.event === "new_order" && typeof body.order_id === "string") {
       const { data: o } = await admin
         .from("orders")

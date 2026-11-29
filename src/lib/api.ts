@@ -4,7 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
-  ClassRules, HealthRecord,
+  ClassRules, HealthRecord, OnlinePayments,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
 
@@ -142,6 +142,34 @@ export const api = {
     return { ...o, amount_ils: Number(o.amount_ils) };
   },
 
+  /** דף תשלום מקוון (מורנינג). מחזיר את הכתובת שאליה עוברים לתשלום. */
+  async startCheckout(productId: string): Promise<string> {
+    const { data, error } = await supabase.functions.invoke("morning", { body: { action: "checkout", product_id: productId } });
+    if (error) throw await functionError(error);
+    return (data as { url: string }).url;
+  },
+
+  /** תשלום בדיקה של 1 ₪, למנהלת */
+  async startTestPayment(): Promise<string> {
+    const { data, error } = await supabase.functions.invoke("morning", { body: { action: "test" } });
+    if (error) throw await functionError(error);
+    return (data as { url: string }).url;
+  },
+
+  async getOrderStatus(orderId: string): Promise<Order["status"] | null> {
+    const row = must(await supabase.from("orders").select("status").eq("id", orderId).maybeSingle()) as { status: Order["status"] } | null;
+    return row?.status ?? null;
+  },
+
+  async getOnlinePayments(): Promise<OnlinePayments> {
+    const r = must(await supabase.from("settings").select("online_payments, morning_doc_type").single()) as { online_payments: boolean; morning_doc_type: number };
+    return { on: r.online_payments, docType: r.morning_doc_type === 400 ? 400 : 320 };
+  },
+
+  async setOnlinePayments(v: OnlinePayments): Promise<void> {
+    must(await supabase.rpc("admin_set_online_payments", { p_on: v.on, p_doc_type: v.docType }));
+  },
+
   async cancelOrder(orderId: string): Promise<void> {
     must(await supabase.rpc("cancel_order", { p_order: orderId }));
   },
@@ -149,7 +177,7 @@ export const api = {
   async getMyOrders(): Promise<Order[]> {
     const rows = must(
       await supabase.from("orders")
-        .select("id, title, amount_ils, status, payment_url, created_at, paid_at")
+        .select("id, product_id, title, amount_ils, status, payment_url, created_at, paid_at")
         .order("created_at", { ascending: false }).limit(30),
     ) as Order[];
     return rows.map((o) => ({ ...o, amount_ils: Number(o.amount_ils) }));
