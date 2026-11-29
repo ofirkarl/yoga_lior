@@ -185,14 +185,18 @@ function AdminMain({ profile }: { profile: Profile }) {
 /** שורת יתרה קטנה בראש המסך. לחיצה פותחת את הכרטיסייה. */
 function BalanceChip({ balance, onOpen }: { balance: Balance; onOpen: () => void }) {
   const empty = balance.entries === 0;
+  // בלוק שעם: המספר גדול והמילה מתחתיו. בלי מספר (מנוי וכד') מוצג הטקסט המלא.
   return (
     <button type="button" className={`balance-chip${empty ? " is-empty" : ""}`} onClick={onOpen}>
-      {balance.entries !== null && balance.entries > 0 && (
-        <span className="balance-mats" aria-hidden="true">
-          {Array.from({ length: Math.min(balance.entries, 10) }, (_, i) => <span key={i} />)}
-        </span>
+      {balance.entries !== null ? (
+        <>
+          <span className="balance-big" aria-hidden="true">{balance.entries}</span>
+          <span className="balance-n" aria-hidden="true">{balance.entries === 1 ? "כניסה" : "כניסות"}</span>
+          <span className="visually-hidden">{balanceText(balance)}</span>
+        </>
+      ) : (
+        <span className="balance-n">{balanceText(balance)}</span>
       )}
-      <span className="balance-n">{balanceText(balance)}</span>
       <span className="visually-hidden">. מעבר לכרטיסייה</span>
     </button>
   );

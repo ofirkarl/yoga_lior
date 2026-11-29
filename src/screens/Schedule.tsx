@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
@@ -15,8 +15,8 @@ function addDays(key: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-const stripWeekday = new Intl.DateTimeFormat("he-IL", { weekday: "narrow", timeZone: "UTC" });
-const stripLabel = new Intl.DateTimeFormat("he-IL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const stripWeekday = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+const rangeDay = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", timeZone: "UTC" });
 
 type Pending = { item: ScheduleItem; action: "book"; mode: AttendMode } | { item: ScheduleItem; action: "cancel" };
 
@@ -24,7 +24,6 @@ function greeting(): string {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", hour12: false }).format(new Date()));
   return h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
 }
-const todayLine = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "long" });
 
 export function Schedule({ onChanged, balance, name }: { onChanged?: () => void; balance?: ReactNode; name?: string }) {
   const toast = useToast();
@@ -34,11 +33,19 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [autoEnroll, setAutoEnroll] = useState(false);
-  const [sel, setSel] = useState<string | null>(null);
-  const stripRef = useRef<HTMLDivElement>(null);
+  const [week, setWeek] = useState(0);
 
   const today = useMemo(() => dayKey(new Date().toISOString()), []);
-  const days = useMemo(() => Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => addDays(today, i)), [today]);
+  // שבועות מיום ראשון עד שבת; הראשון מתחיל בשבוע הנוכחי
+  const weeks = useMemo(() => {
+    const start = addDays(today, -new Date(`${today}T12:00:00Z`).getUTCDay());
+    const last = addDays(today, DAYS_AHEAD);
+    const out: string[][] = [];
+    for (let w = start; w <= last; w = addDays(w, 7)) {
+      out.push(Array.from({ length: 7 }, (_, i) => addDays(w, i)).filter((k) => k >= today && k <= last));
+    }
+    return out;
+  }, [today]);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -62,13 +69,16 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
     return map;
   }, [items]);
 
-  const visibleDays = days.filter((k) => byDay.has(k));
-  const current = sel && byDay.has(sel) ? sel : visibleDays[0] ?? null;
-
-  useEffect(() => {
-    if (!current) return;
-    stripRef.current?.querySelector<HTMLElement>(`[data-strip="${current}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [current]);
+  const weekDays = (weeks[week] ?? []).filter((k) => byDay.has(k));
+  // השיעור הבא שעוד לא התחיל מקבל את הפוקוס
+  const focusId = useMemo(
+    () => (items ?? []).find((it) => it.status !== "cancelled" && new Date(it.starts_at).getTime() > Date.now())?.session_id ?? null,
+    [items],
+  );
+  const weekTitle = week === 0 ? "השיעורים השבוע" : week === 1 ? "השיעורים בשבוע הבא" : "השיעורים בהמשך";
+  const weekRange = weeks[week]?.length
+    ? `${rangeDay.format(new Date(`${weeks[week][0]}T12:00:00Z`))} עד ${rangeDay.format(new Date(`${weeks[week][weeks[week].length - 1]}T12:00:00Z`))}`
+    : "";
 
   async function confirm() {
     if (!pending) return;
@@ -105,36 +115,20 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
     <main id="main" className="page page--schedule">
       <header className="hello">
         <div>
-          <p className="hello-date">{todayLine.format(new Date())}</p>
-          <h1>{greeting()}{name ? `, ${name.trim().split(/\s+/)[0]}` : ""}</h1>
+          <p className="hello-date">{greeting()}{name ? `, ${name.trim().split(/\s+/)[0]}` : ""}</p>
+          <h1 aria-live="polite">{weekTitle}</h1>
         </div>
         {balance}
       </header>
 
-      <nav className="day-strip" aria-label="בחירת יום">
-        <div className="day-strip-scroll" ref={stripRef}>
-          {days.map((k) => {
-            const has = byDay.has(k);
-            const d = new Date(`${k}T12:00:00Z`);
-            const isMineDay = byDay.get(k)?.some((it) => it.my_status === "booked" || it.my_status === "waitlist");
-            return (
-              <button
-                key={k}
-                type="button"
-                data-strip={k}
-                className={`day-chip${k === current ? " is-current" : ""}`}
-                onClick={() => setSel(k)}
-                disabled={!has}
-                aria-current={k === current ? "date" : undefined}
-                aria-label={`${stripLabel.format(d)}${has ? "" : ", אין שיעורים"}${isMineDay ? ", יש לך הרשמה" : ""}`}
-              >
-                <span className="day-chip-wd" aria-hidden="true">{stripWeekday.format(d)}</span>
-                <span className="day-chip-n" aria-hidden="true">{d.getUTCDate()}</span>
-                <span className={`day-chip-dot${isMineDay ? " is-mine" : ""}`} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
+      <nav className="week-nav" aria-label="מעבר בין שבועות">
+        <button type="button" className="week-btn" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
+          <span aria-hidden="true">›</span> הקודם
+        </button>
+        <span className="week-range">{weekRange}</span>
+        <button type="button" className="week-btn" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1}>
+          הבא <span aria-hidden="true">‹</span>
+        </button>
       </nav>
 
       {loadError && (
@@ -146,23 +140,32 @@ export function Schedule({ onChanged, balance, name }: { onChanged?: () => void;
 
       {items === null ? (
         <Loading label="טוען את השיעורים…" />
-      ) : current === null ? (
-        !loadError && <p className="empty">אין שיעורים פתוחים בחודש הקרוב.</p>
+      ) : weekDays.length === 0 ? (
+        !loadError && <p className="empty">{items.length === 0 ? "אין שיעורים פתוחים בחודש הקרוב." : "אין שיעורים בשבוע הזה."}</p>
       ) : (
-        <>
-          <h2 className="day-heading" aria-live="polite">
-            {rel(current) ? <>{rel(current)}<span className="day-heading-date">{formatDay(byDay.get(current)![0].starts_at)}</span></> : formatDay(byDay.get(current)![0].starts_at)}
-          </h2>
-          {byDay.get(current)!.map((it) => (
-            <RoomCard
-              key={it.session_id}
-              item={it}
-              onBook={(mode) => book(it, mode)}
-              onCancel={() => { setActionError(null); setPending({ item: it, action: "cancel" }); }}
-              onChanged={() => { load(); onChanged?.(); }}
-            />
-          ))}
-        </>
+        <ol className="week">
+          {weekDays.map((k) => {
+            const d = new Date(`${k}T12:00:00Z`);
+            return (
+              <li key={k} className={`week-day${k === today ? " is-today" : ""}`}>
+                <h2 className="week-day-name">
+                  {rel(k) ?? stripWeekday.format(d)}
+                  <span className="week-day-date">{rel(k) ? `${stripWeekday.format(d)}, ` : ""}{rangeDay.format(d)}</span>
+                </h2>
+                {byDay.get(k)!.map((it) => (
+                  <RoomCard
+                    key={it.session_id}
+                    item={it}
+                    focus={it.session_id === focusId}
+                    onBook={(mode) => book(it, mode)}
+                    onCancel={() => { setActionError(null); setPending({ item: it, action: "cancel" }); }}
+                    onChanged={() => { load(); onChanged?.(); }}
+                  />
+                ))}
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       <Sheet
@@ -253,9 +256,9 @@ function ConfirmBody({ pending }: { pending: Pending }) {
   );
 }
 
-/** שיעור אחד: שעה, שם ופעולה אחת. מתאמנים לא רואים כמה נרשמו. */
-function RoomCard({ item: it, onBook, onCancel, onChanged }: {
-  item: ScheduleItem; onBook: (m: AttendMode) => void; onCancel: () => void; onChanged: () => void;
+/** שיעור אחד: שורה כמו שמיכה מקופלת. שעה, שם ופעולה אחת. מתאמנים לא רואים כמה נרשמו. */
+function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
+  item: ScheduleItem; focus: boolean; onBook: (m: AttendMode) => void; onCancel: () => void; onChanged: () => void;
 }) {
   const cancelled = it.status === "cancelled";
   const offer = it.my_status === "waitlist" && it.my_offer_expires_at && it.my_booking_id;
@@ -263,18 +266,35 @@ function RoomCard({ item: it, onBook, onCancel, onChanged }: {
   const full = isFull(it);
   const canPick = !cancelled && !mine;
   const titleId = `c-${it.session_id}`;
+  const state = cancelled ? "השיעור בוטל"
+    : mine === "booked" ? (it.my_mode === "zoom" ? "ההרשמה שלך בזום" : "המקום שלך שמור")
+    : mine === "waitlist" ? "ברשימת ההמתנה"
+    : mine === "late_cancel" ? "ההרשמה בוטלה אחרי מועד הביטול"
+    : full ? "השיעור מלא" : null;
 
   return (
-    <article className={`room-card${cancelled ? " is-cancelled" : ""}${mine === "booked" ? " is-booked" : ""}`} aria-labelledby={titleId}>
-      <div className="room-head">
-        <div>
-          <p className="room-time">{formatTime(it.starts_at)}</p>
-          <h3 className="room-title" id={titleId}>{it.title}</h3>
+    <article
+      className={`fold${focus && !cancelled ? " is-focus" : ""}${cancelled ? " is-cancelled" : ""}${mine === "booked" ? " is-booked" : ""}`}
+      aria-labelledby={titleId}
+    >
+      <div className="fold-row">
+        <p className="fold-time">{formatTime(it.starts_at)}</p>
+        <div className="fold-text">
+          <h3 className="fold-title" id={titleId}>{it.title}</h3>
+          <p className="fold-meta">{it.duration_min} דק׳{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
         </div>
-        <p className="room-meta">
-          <span>עד {endTime(it)}</span>
-          {cancelled ? <span>השיעור בוטל</span> : canPick && full ? <span>השיעור מלא</span> : null}
-        </p>
+        {canPick && (
+          <button type="button" className={`fold-btn${full ? " is-quiet" : ""}`} onClick={() => onBook("studio")}>
+            {full ? "להמתנה" : "הרשמה"}
+            <span className="visually-hidden"> {full ? "לרשימת ההמתנה של" : "ל"}{it.title}, {formatTime(it.starts_at)}</span>
+          </button>
+        )}
+        {!cancelled && !offer && (mine === "booked" || mine === "waitlist") && (
+          <button type="button" className="text-btn" onClick={onCancel}>
+            {mine === "waitlist" ? "יציאה" : "ביטול"}
+            <span className="visually-hidden"> {mine === "waitlist" ? "מרשימת ההמתנה של" : "של"} {it.title}</span>
+          </button>
+        )}
       </div>
 
       {!cancelled && offer && (
@@ -289,36 +309,14 @@ function RoomCard({ item: it, onBook, onCancel, onChanged }: {
       )}
 
       {!cancelled && !offer && mine === "booked" && (
-        <div className="room-foot">
-          <p className="room-status is-mine">
-            {it.my_mode === "zoom" ? "ההרשמה שלך בזום" : "המקום שלך שמור"}
-            <span className="room-note">{deadlinePassed(it) ? "מועד הביטול ללא חיוב עבר" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</span>
-          </p>
-          <button type="button" className="text-btn" onClick={onCancel}>ביטול<span className="visually-hidden"> של {it.title}</span></button>
-        </div>
+        <p className="fold-note">{deadlinePassed(it) ? "מועד הביטול ללא חיוב עבר" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</p>
       )}
+      {!cancelled && !offer && mine === "waitlist" && <p className="fold-note">כשיתפנה מקום תגיע הודעה</p>}
 
-      {!cancelled && !offer && mine === "waitlist" && (
-        <div className="room-foot">
-          <p className="room-status">ברשימת ההמתנה<span className="room-note">כשיתפנה מקום תגיע הודעה</span></p>
-          <button type="button" className="text-btn" onClick={onCancel}>יציאה מהרשימה<span className="visually-hidden"> של {it.title}</span></button>
-        </div>
-      )}
-
-      {!cancelled && mine === "late_cancel" && <p className="room-status">ההרשמה בוטלה אחרי מועד הביטול</p>}
-
-      {canPick && (
-        <div className="room-foot">
-          <button type="button" className={`btn ${full ? "btn--secondary" : "btn--primary"}`} onClick={() => onBook("studio")}>
-            {full ? "הצטרפות לרשימת ההמתנה" : "הרשמה לשיעור"}
-            <span className="visually-hidden">, {it.title} {formatTime(it.starts_at)}</span>
-          </button>
-          {it.zoom_enabled && (
-            <button type="button" className="text-btn" onClick={() => onBook("zoom")}>
-              הצטרפות בזום<span className="visually-hidden"> ל{it.title} {formatTime(it.starts_at)}</span>
-            </button>
-          )}
-        </div>
+      {canPick && it.zoom_enabled && (
+        <button type="button" className="text-btn fold-zoom" onClick={() => onBook("zoom")}>
+          הצטרפות בזום<span className="visually-hidden"> ל{it.title} {formatTime(it.starts_at)}</span>
+        </button>
       )}
     </article>
   );
