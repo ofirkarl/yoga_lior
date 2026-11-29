@@ -184,6 +184,8 @@ export const api = {
   async getZoomLink() { return "https://zoom.us/j/000"; },
 
   /* ---------- ניהול ---------- */
+  async deleteMember() { return "deleted" as const; },
+  async setArchived() {},
   async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
   async setClassRules() {},
   async getKeepOpen() { return [] as string[]; },
@@ -273,7 +275,7 @@ const products: Product[] = [
 
 const mk = (id: string, full_name: string, status: "pending" | "active", cards: Entitlement[] = []): Member => ({
   id, full_name, status, phone: "050-0000000", email: `${id}@example.com`, username: null, role: "trainee",
-  must_change_password: false, created_at: new Date(Date.now() - 3 * DAY).toISOString(), entitlements: cards,
+  must_change_password: false, created_at: new Date(Date.now() - 3 * DAY).toISOString(), entitlements: cards, archived_at: null,
 });
 const card = (left: number, days: number): Entitlement => ({ id: `c${left}${days}`, title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio",
   entries_total: 10, entries_left: left, valid_from: "2026-11-01", valid_until: new Date(Date.now() + days * DAY).toISOString().slice(0, 10), status: "active" });
@@ -281,6 +283,7 @@ const members: Member[] = [
   mk("m7", "נועה פרץ", "pending"), mk("m8", "קרן אלון", "pending"),
   mk("m1", "דנה כהן", "active", [card(3, 5)]), mk("m2", "מיכל לוי", "active", [card(1, 30)]),
   mk("m3", "רונית אברהם", "active", [card(7, 25)]), mk("m4", "שירה גולן", "active", []),
+  { ...mk("m5", "יעל מזרחי", "active", []), archived_at: new Date(Date.now() - 40 * DAY).toISOString() },
 ];
 const balances: ImportedBalance[] = [
   { id: "ib1", full_name: "רונית אברהם", email: null, phone: "050-0000000", entries_left: 4, valid_until: "2027-01-20", created_at: "", claimed_by: null, claimed_at: null },

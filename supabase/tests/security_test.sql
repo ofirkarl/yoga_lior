@@ -585,4 +585,49 @@ select t.ok((select bool_and(min_participants <= 2) from class_templates), 'המ
 update class_sessions set cancel_deadline = now() - interval '1 minute' where title = 'עתידי';
 select t.ok(auto_cancel_sessions() = 0, 'כשהביטול האוטומטי כבוי, שום שיעור לא מבוטל');
 
+-- ===== ארכיון ומחיקה של מתאמנים =====
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'eyal@example.com', '{"full_name":"אייל"}');
+update profiles set status = 'active' where id = '00000000-0000-0000-0000-0000000000e1';
+insert into class_sessions (title, starts_at, duration_min, min_participants, max_participants, zoom_enabled, cancel_deadline)
+values ('מחיקה', now() + interval '3 days', 75, 1, 8, false, now());
+select t.ok(exists (select 1 from health_declarations where user_id = '00000000-0000-0000-0000-0000000000c1'), 'לנועה יש הצהרת בריאות לפני המחיקה');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000e1');
+select t.fails($q$select admin_set_archived('00000000-0000-0000-0000-0000000000e1', true)$q$, 'admin_only', 'מתאמן לא מעביר לארכיון');
+update profiles set archived_at = now() where id = auth.uid();
+select t.ok((select archived_at is null from profiles where id = auth.uid()), 'מתאמן לא משנה בעצמו את מצב הארכיון');
+select t.fails($q$select admin_prepare_delete_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא מוחק אחרים');
+
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_archived('00000000-0000-0000-0000-0000000000e1', true);
+select t.ok((select archived_at is not null and status = 'active' from profiles where id = '00000000-0000-0000-0000-0000000000e1'),
+            'ארכיון לא חוסם את החשבון');
+select t.fails($q$select admin_set_archived('00000000-0000-0000-0000-00000000000a', true)$q$, 'member_not_found', 'מנהלת לא עוברת לארכיון');
+select t.fails($q$select admin_prepare_delete_member('00000000-0000-0000-0000-00000000000a')$q$, 'cannot_delete_self', 'אי אפשר למחוק את עצמך');
+reset role;
+
+insert into bookings (session_id, user_id, mode, status)
+select id, '00000000-0000-0000-0000-0000000000e1', 'studio', 'booked' from class_sessions where title = 'מחיקה';
+select t.ok((select archived_at is null from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מי שנרשם לשיעור יוצא מהארכיון');
+insert into bookings (session_id, user_id, mode, status)
+select id, '00000000-0000-0000-0000-0000000000c1', 'studio', 'booked' from class_sessions where title = 'מחיקה';
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000e1') = 'delete', 'מתאמן בלי תשלומים נמחק לגמרי');
+select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000c1') = 'anonymized', 'מתאמן עם תשלומים: הפרטים נמחקים והכספים נשמרים');
+reset role;
+
+select t.ok((select count(*) from bookings b join class_sessions s on s.id = b.session_id
+             where s.title = 'מחיקה' and b.status = 'booked') = 0, 'ההרשמות העתידיות של מי שנמחק בוטלו');
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
+select t.ok(not exists (select 1 from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מחיקת החשבון מוחקת את הפרופיל ואת כל מה שקשור אליו');
+select t.ok((select full_name = 'מתאמן שנמחק' and phone is null and email is null and username is null and status = 'blocked'
+             from profiles where id = '00000000-0000-0000-0000-0000000000c1'), 'שם, טלפון ואימייל נמחקו והחשבון ננעל');
+select t.ok(not exists (select 1 from health_declarations where user_id = '00000000-0000-0000-0000-0000000000c1'), 'הצהרת הבריאות נמחקה');
+select t.ok(exists (select 1 from payments where user_id = '00000000-0000-0000-0000-0000000000c1'), 'התשלומים נשמרו');
+select t.ok((select count(*) from audit_log where action = 'delete_member') = 2, 'המחיקות נרשמו ביומן');
+
 \echo 'כל הבדיקות עברו'

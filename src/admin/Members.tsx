@@ -39,7 +39,8 @@ export function Members() {
     return s ? list.filter((m) => [m.full_name, m.phone, m.email, m.username].some((v) => v?.toLowerCase().includes(s))) : list;
   }, [members, q]);
   const pending = filtered.filter((m) => m.status === "pending");
-  const active = filtered.filter((m) => m.status === "active");
+  const active = filtered.filter((m) => m.status === "active" && !m.archived_at);
+  const archived = filtered.filter((m) => m.status === "active" && m.archived_at);
   const blocked = filtered.filter((m) => m.status === "blocked");
   const open = members?.find((m) => m.id === openId) ?? null;
 
@@ -53,11 +54,35 @@ export function Members() {
     }
   }
 
+  async function setArchived(m: Member, archivedNow: boolean) {
+    const who = m.full_name || "המתאמן";
+    try {
+      await api.setArchived(m.id, archivedNow);
+      toast(archivedNow ? `${who} עבר לארכיון.` : `${who} חזר לרשימת הפעילים.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function remove(m: Member) {
+    const who = m.full_name || m.username || "המתאמן";
+    try {
+      const r = await api.deleteMember(m.id);
+      toast(r === "deleted" ? `${who} נמחק מהמערכת.` : `הפרטים של ${who} נמחקו. התשלומים נשמרו בלי שם.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
   return (
     <main id="main" className="page">
       <div className="page-header">
         <h1>מתאמנים</h1>
-        <p>{members ? `${active.length} פעילות${pending.length ? ` · ${pending.length} ממתינות` : ""}` : " "}</p>
+        <p>{members ? `${active.length} פעילים${pending.length ? `, ${pending.length} ממתינים לאישור` : ""}${archived.length ? `, ${archived.length} בארכיון` : ""}` : " "}</p>
       </div>
 
       <div className="search">
@@ -121,6 +146,23 @@ export function Members() {
             </div>
           </section>
 
+          {archived.length > 0 && (
+            <details className="card" open={!!q.trim()}>
+              <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 44, display: "flex", alignItems: "center" }}>ארכיון ({archived.length})</summary>
+              <p className="row-sub" style={{ margin: "4px 0 8px" }}>לא חסומים. מי שנרשם שוב לשיעור חוזר לרשימת הפעילים לבד.</p>
+              <ul className="row-list">
+                {archived.map((m) => (
+                  <li key={m.id} style={{ padding: 0 }}>
+                    <button type="button" className="member-btn" onClick={() => setOpenId(m.id)}>
+                      <span className="member-name">{m.full_name || m.username || "ללא שם"}</span>
+                      <span className="row-sub">בארכיון מ-{formatDate(m.archived_at!.slice(0, 10))}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
           {blocked.length > 0 && (
             <details className="card">
               <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 44, display: "flex", alignItems: "center" }}>חסומות ({blocked.length})</summary>
@@ -139,7 +181,7 @@ export function Members() {
       )}
 
       <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "מתאמן"}>
-        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} />}
+        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)} />}
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setOpenId(null)}>סגירה</button>
       </Sheet>
 
@@ -155,8 +197,9 @@ export function Members() {
   );
 }
 
-function MemberDetail({ m, products, onChanged, onStatus }: {
+function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }: {
   m: Member; products: Product[]; onChanged: () => Promise<void>; onStatus: (s: "active" | "blocked") => void;
+  onArchive: (archived: boolean) => void; onDelete: () => void;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -294,6 +337,26 @@ function MemberDetail({ m, products, onChanged, onStatus }: {
         {m.status === "active"
           ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "היא לא תוכל להירשם לשיעורים. אפשר לבטל את החסימה בכל רגע.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
           : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
+        {m.status === "active" && (
+          <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>
+            {m.archived_at ? "החזרה מהארכיון" : "העברה לארכיון"}
+          </button>
+        )}
+      </div>
+
+      <div className="danger-zone">
+        <button type="button" className="btn btn--danger btn--block" onClick={async () => {
+          const typed = await ask({
+            title: `מחיקת ${m.full_name || m.username || "המתאמן"}`,
+            message: "ההרשמות לשיעורים הבאים יבוטלו, והחשבון יימחק. אם יש לו תשלומים, הם יישמרו בלי שם, וכל השאר (שם, טלפון, אימייל, הצהרת בריאות) יימחק. אי אפשר לבטל את זה. אם רק רוצים להוריד אותו מהרשימה, עדיף ארכיון.",
+            input: 'כדי לאשר, כתבו "מחיקה"',
+            confirm: "מחיקה לצמיתות",
+            danger: true,
+          });
+          if (typed === null) return;
+          if (typed !== "מחיקה") { toast('המחיקה בוטלה: צריך לכתוב "מחיקה".'); return; }
+          onDelete();
+        }}>מחיקת המתאמן</button>
       </div>
     </div>
   );

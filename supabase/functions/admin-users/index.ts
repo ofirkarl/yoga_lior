@@ -10,6 +10,8 @@
 // פעולות (POST, JSON):
 //   { "action": "create", "username": "michal.l", "full_name": "מיכל לוי", "phone": "0501234567" }
 //   { "action": "reset_password", "user_id": "<uuid>" }
+//   { "action": "delete", "user_id": "<uuid>" }
+//     → מוחק את החשבון לגמרי, או (אם יש תשלומים) מוחק את הפרטים האישיים ונועל אותו
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
@@ -130,6 +132,35 @@ Deno.serve(async (req) => {
 
     await log("reset_password", userId, {});
     return reply(origin, 200, { user_id: userId, temp_password: password });
+  }
+
+  if (body.action === "delete") {
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return reply(origin, 400, { error: "member_not_found" });
+
+    // השלב בבסיס הנתונים רץ בשם המנהלת: בודק הרשאה, מבטל הרשמות עתידיות ומחליט אם למחוק או להסתיר
+    const { data: mode, error: prepErr } = await asCaller.rpc("admin_prepare_delete_member", { p_user: userId });
+    if (prepErr) {
+      const code = ["cannot_delete_self", "cannot_delete_admin", "member_not_found", "admin_only"].find((c) => prepErr.message.includes(c));
+      return reply(origin, code ? 400 : 500, { error: code ?? "delete_failed" });
+    }
+
+    if (mode === "delete") {
+      const { error: delErr } = await admin.auth.admin.deleteUser(userId);
+      if (delErr) return reply(origin, 500, { error: "delete_failed" });
+      return reply(origin, 200, { result: "deleted" });
+    }
+
+    // יש היסטוריה כספית: החשבון נשאר בלי פרטים מזהים, וננעל
+    const { error: updErr } = await admin.auth.admin.updateUserById(userId, {
+      email: `deleted-${userId}@deleted.invalid`,
+      email_confirm: true,
+      user_metadata: {},
+      ban_duration: "876000h",
+    });
+    if (updErr) return reply(origin, 500, { error: "delete_failed" });
+    await admin.auth.admin.signOut(userId, "global").catch(() => {});
+    return reply(origin, 200, { result: "anonymized" });
   }
 
   return reply(origin, 400, { error: "unknown_action" });

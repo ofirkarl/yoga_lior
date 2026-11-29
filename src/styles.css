@@ -835,3 +835,4 @@ strong, b { font-weight: 700; }
   font: inherit; font-size: var(--t-sec); font-weight: 500; color: var(--strap-deep); text-decoration: underline; text-underline-offset: 3px;
 }
 .alert-link:disabled { color: var(--muted); cursor: default; }
+.danger-zone { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
