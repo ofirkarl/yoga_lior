@@ -97,22 +97,33 @@ export interface MyBooking {
 }
 
 /** תשובות הצהרת הבריאות, לפי הטופס של ליאור */
-export interface HealthAnswers {
+export type YesNo = "yes" | "no" | "";
+
+/** שאלות הבריאות שעונים עליהן בכן/לא */
+export type HealthKey =
+  | "back_joint_pain" | "health_issue" | "regular_medication" | "surgery"
+  | "menstrual_irregularity" | "gynecological_issue" | "anything_else";
+
+/**
+ * תשובות הצהרת הבריאות. בגרסה 2 כל שאלה היא כן/לא עם פירוט רשות (<שאלה>_details).
+ * בהצהרות ישנות (גרסה 1) שאלות הבריאות הן טקסט חופשי.
+ */
+export type HealthAnswers = {
   first_name: string;
   last_name: string;
   birth_date: string;
   phone: string;
   email: string;
-  practiced_before: "yes" | "no" | "";
+  practiced_before: YesNo;
   practice_details: string;
-  back_joint_pain: string;
-  health_issue: string;
-  regular_medication: string;
-  surgery: string;
-  menstrual_irregularity: string;
-  gynecological_issue: string;
-  anything_else: string;
   declaration_accepted: boolean;
+} & Record<HealthKey, string> & Record<`${HealthKey}_details`, string>;
+
+export interface HealthRecord {
+  answers: HealthAnswers;
+  signed_at: string;
+  form_version: string;
+  edited_at: string | null;
 }
 
 /* ---------- ניהול ---------- */

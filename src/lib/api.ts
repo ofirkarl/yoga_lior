@@ -4,8 +4,9 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
-  ClassRules,
+  ClassRules, HealthRecord,
 } from "./types";
+import { HEALTH_VERSION } from "./health";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -80,8 +81,15 @@ export const api = {
     return must(await supabase.rpc("has_health_declaration")) as boolean;
   },
 
+  /** ההצהרה האחרונה של המשתמש המחובר, כדי למלא ממנה את הטופס כשמעדכנים */
+  async getMyHealthDeclaration(): Promise<HealthRecord | null> {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return null;
+    return this.getHealthDeclaration(u.user.id);
+  },
+
   async submitHealthDeclaration(answers: HealthAnswers, signature: string): Promise<void> {
-    must(await supabase.rpc("submit_health_declaration", { p_answers: answers, p_signature: signature, p_version: "v1" }));
+    must(await supabase.rpc("submit_health_declaration", { p_answers: answers, p_signature: signature, p_version: HEALTH_VERSION }));
   },
 
   async getSchedule(from: Date, to: Date): Promise<ScheduleItem[]> {
@@ -234,11 +242,19 @@ export const api = {
     );
   },
 
-  async getHealthDeclaration(userId: string): Promise<{ answers: HealthAnswers; signed_at: string } | null> {
+  async getHealthDeclaration(userId: string): Promise<HealthRecord | null> {
     return must(
-      await supabase.from("health_declarations").select("answers, signed_at").eq("user_id", userId)
+      await supabase.from("health_declarations").select("answers, signed_at, form_version, edited_at").eq("user_id", userId)
         .order("signed_at", { ascending: false }).limit(1).maybeSingle(),
-    ) as { answers: HealthAnswers; signed_at: string } | null;
+    ) as HealthRecord | null;
+  },
+
+  async updateHealthDeclaration(userId: string, answers: HealthAnswers): Promise<void> {
+    must(await supabase.rpc("admin_update_health_declaration", { p_user: userId, p_answers: answers }));
+  },
+
+  async requestHealthRefill(userId: string): Promise<void> {
+    must(await supabase.rpc("admin_request_health_refill", { p_user: userId }));
   },
 
   async getAdminSessions(from: Date, to: Date): Promise<AdminSession[]> {

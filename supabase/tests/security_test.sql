@@ -100,7 +100,7 @@ select t.fails('select book_class((select id from class_sessions where title = '
 select t.ok(not has_health_declaration(), 'לפני מילוי: אין הצהרה');
 select submit_health_declaration('{"q1": false}', 'דנה כהן');
 select t.ok(has_health_declaration(), 'אחרי מילוי: המתאמנת יודעת שמילאה');
-select t.ok((select count(*) from health_declarations) = 0, 'מתאמנת לא יכולה לקרוא הצהרות בריאות, גם לא שלה');
+select t.ok((select count(*) from health_declarations) = 1 and (select bool_and(user_id = auth.uid()) from health_declarations), 'מתאמנת רואה רק את ההצהרה של עצמה, כדי לעדכן אותה');
 select t.fails('select book_class((select id from class_sessions where title = ''רמה 1''))', 'no_entitlement',
                'אי אפשר להירשם בלי כרטיסייה');
 select t.fails('select book_class((select id from class_sessions where title = ''רחוק''))', 'too_early',
@@ -629,5 +629,37 @@ select t.ok((select full_name = 'מתאמן שנמחק' and phone is null and em
 select t.ok(not exists (select 1 from health_declarations where user_id = '00000000-0000-0000-0000-0000000000c1'), 'הצהרת הבריאות נמחקה');
 select t.ok(exists (select 1 from payments where user_id = '00000000-0000-0000-0000-0000000000c1'), 'התשלומים נשמרו');
 select t.ok((select count(*) from audit_log where action = 'delete_member') = 2, 'המחיקות נרשמו ביומן');
+
+-- ===== הצהרת בריאות: עדכון, עריכה ובקשה למלא מחדש =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select count(*) from health_declarations) = 1, 'מתאמנת רואה רק את ההצהרה של עצמה');
+select t.ok(has_health_declaration(), 'יש לדנה הצהרה בתוקף');
+select t.fails($q$select admin_update_health_declaration('00000000-0000-0000-0000-0000000000d1', '{}')$q$, 'admin_only', 'מתאמנת לא עורכת דרך פונקציית הניהול');
+select t.fails($q$select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמנת לא מבקשת מילוי מחדש');
+update profiles set health_refill_requested_at = now() where id = auth.uid();
+select t.ok((select health_refill_requested_at is null from profiles where id = auth.uid()), 'מתאמנת לא מסמנת לעצמה מילוי מחדש');
+update health_declarations set answers = '{}' where user_id = auth.uid();
+select t.ok((select answers <> '{}'::jsonb from health_declarations where user_id = auth.uid()), 'מתאמנת לא משנה הצהרה שכבר נחתמה');
+
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_update_health_declaration('00000000-0000-0000-0000-0000000000d1',
+  '{"back_joint_pain": "yes", "back_joint_pain_details": "גב תחתון", "declaration_accepted": false}');
+reset role;
+select t.ok((select answers->>'back_joint_pain' = 'yes' and edited_by = '00000000-0000-0000-0000-00000000000a' and edited_at is not null
+             from health_declarations where user_id = '00000000-0000-0000-0000-0000000000d1'), 'ליאור ערכה, ונרשם מי ומתי');
+select t.ok((select (answers->>'declaration_accepted') is distinct from 'false'
+             from health_declarations where user_id = '00000000-0000-0000-0000-0000000000d1'), 'עריכה לא משנה את אישור ההצהרה של המתאמנת');
+select t.ok(not exists (select 1 from audit_log where action = 'edit_health_declaration' and details::text like '%גב%'), 'תוכן ההצהרה לא נכנס ליומן');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok(not has_health_declaration(), 'אחרי בקשה למלא מחדש, דנה תתבקש לחתום שוב');
+select submit_health_declaration('{"practiced_before": "no"}', 'דנה כהן', 'v2');
+select t.ok(has_health_declaration(), 'אחרי חתימה מחדש ההצהרה בתוקף');
+select t.ok((select count(*) from health_declarations) = 2, 'ההצהרה הקודמת נשמרת בהיסטוריה');
+reset role;
 
 \echo 'כל הבדיקות עברו'

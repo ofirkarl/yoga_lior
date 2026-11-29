@@ -226,10 +226,19 @@ export const api = {
   async recordPayment(_p: unknown) { await wait(); },
   async adjustEntitlement() { await wait(); },
   async getHealthDeclaration() {
-    return { signed_at: "2026-10-12T09:00:00Z", answers: { first_name: "דנה", last_name: "כהן", birth_date: "1988-04-02", phone: "0501234567",
-      email: "dana@example.com", practiced_before: "yes" as const, practice_details: "ויניאסה, שנתיים", back_joint_pain: "כאבים קלים בגב התחתון",
-      health_issue: "לא", regular_medication: "לא", surgery: "לא", menstrual_irregularity: "", gynecological_issue: "", anything_else: "", declaration_accepted: true } };
+    await wait();
+    return { signed_at: new Date(Date.now() - 48 * DAY).toISOString(), form_version: "v2", edited_at: null, answers: {
+      first_name: "דנה", last_name: "כהן", birth_date: "1988-04-12", phone: "050-0000000", email: "",
+      practiced_before: "yes", practice_details: "איינגר, שנתיים", declaration_accepted: true,
+      back_joint_pain: "yes", back_joint_pain_details: "כאבים בגב התחתון אחרי ישיבה ארוכה",
+      health_issue: "no", health_issue_details: "", regular_medication: "no", regular_medication_details: "",
+      surgery: "no", surgery_details: "", menstrual_irregularity: "no", menstrual_irregularity_details: "",
+      gynecological_issue: "no", gynecological_issue_details: "", anything_else: "no", anything_else_details: "",
+    } as HealthAnswers };
   },
+  async getMyHealthDeclaration() { return health ? this.getHealthDeclaration() : null; },
+  async updateHealthDeclaration() { await wait(); },
+  async requestHealthRefill() { await wait(); },
   async getAdminSessions(): Promise<AdminSession[]> {
     await wait();
     const names = ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "אורית בן דוד", "הילה כץ"];

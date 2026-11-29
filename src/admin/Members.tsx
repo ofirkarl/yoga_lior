@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatMoney, METHOD_LABEL } from "../lib/format";
-import type { Entitlement, HealthAnswers, Member, PaymentMethod, Product } from "../lib/types";
+import type { Entitlement, HealthAnswers, HealthRecord, Member, PaymentMethod, Product } from "../lib/types";
+import { answerText, fromStored, HEALTH_QUESTIONS, validateHealth, type HealthErrors } from "../lib/health";
+import { HealthFields } from "../components/HealthFields";
 import { ShareCredentials } from "./ShareCredentials";
 import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
 import { downloadCsv, membersCsv, Migration } from "./Migration";
@@ -203,7 +205,8 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 }) {
   const toast = useToast();
   const ask = useAsk();
-  const [health, setHealth] = useState<{ answers: HealthAnswers; signed_at: string } | null | undefined>(undefined);
+  const [health, setHealth] = useState<HealthRecord | null | undefined>(undefined);
+  const [editingHealth, setEditingHealth] = useState(false);
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState(String(products[0]?.price_ils ?? ""));
@@ -317,11 +320,47 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
         </button>
       </form>
 
-      <details className="card">
+      <details className="card" open={editingHealth || undefined}>
         <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 44, display: "flex", alignItems: "center" }}>
-          הצהרת בריאות {health === undefined ? "" : health ? `· נחתמה ${formatDate(health.signed_at)}` : "· לא מולאה"}
+          {`הצהרת בריאות${health === undefined ? "" : health ? `, נחתמה ${formatDate(health.signed_at)}` : ", לא מולאה"}`}
         </summary>
-        {health && <HealthView a={health.answers} />}
+        {health && !editingHealth && (
+          <>
+            {health.edited_at && <p className="row-sub">נערכה על ידי ליאור ב-{formatDate(health.edited_at)}</p>}
+            <HealthView a={health.answers} />
+          </>
+        )}
+        {health && editingHealth && (
+          <HealthEditor
+            m={m}
+            record={health}
+            onCancel={() => setEditingHealth(false)}
+            onSaved={async () => {
+              setEditingHealth(false);
+              setHealth(await api.getHealthDeclaration(m.id));
+              toast("הצהרת הבריאות עודכנה.");
+            }}
+          />
+        )}
+        {!editingHealth && health !== undefined && (
+          <div className="btn-row">
+            {health && <button type="button" className="btn btn--ghost" onClick={() => setEditingHealth(true)}>עריכה</button>}
+            <button type="button" className="btn btn--ghost" onClick={async () => {
+              const ok = await ask({
+                title: health ? "מילוי מחדש של הצהרת הבריאות" : "בקשה למלא הצהרת בריאות",
+                message: `בכניסה הבאה לאפליקציה, ${m.full_name || "המתאמן"} יתבקש לעבור על ההצהרה ולחתום עליה שוב לפני שימשיך. התשובות הקודמות יופיעו ממולאות.`,
+                confirm: "שליחת הבקשה",
+              });
+              if (!ok) return;
+              try {
+                await api.requestHealthRefill(m.id);
+                toast("הבקשה נשמרה. בכניסה הבאה הטופס ייפתח.");
+              } catch (e) {
+                toast(errorMessage(e));
+              }
+            }}>{health ? "בקשה למלא מחדש" : "בקשה למלא"}</button>
+          </div>
+        )}
       </details>
 
       {tempPw && (
@@ -362,23 +401,67 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   );
 }
 
-const HEALTH_LABELS: [keyof HealthAnswers, string][] = [
-  ["birth_date", "תאריך לידה"], ["practiced_before", "תרגלה יוגה בעבר"], ["practice_details", "פירוט"],
-  ["back_joint_pain", "כאבי גב ומפרקים"], ["health_issue", "בעיה בריאותית"], ["regular_medication", "תרופות קבועות"],
-  ["surgery", "הליך כירורגי"], ["menstrual_irregularity", "אי סדירות במחזור"], ["gynecological_issue", "בעיה גניקולוגית"],
-  ["anything_else", "משהו נוסף"],
-];
-
-function HealthView({ a }: { a: HealthAnswers }) {
+function HealthView({ a }: { a: Partial<HealthAnswers> }) {
+  const rows: { label: string; value: string; details: string; flagged: boolean }[] = [];
+  if (a.birth_date) rows.push({ label: "תאריך לידה", value: formatDate(a.birth_date), details: "", flagged: false });
+  const practiced = answerText(a, "practiced_before");
+  if (practiced) rows.push({ label: "תרגלה יוגה בעבר", ...practiced });
+  for (const q of HEALTH_QUESTIONS) {
+    const r = answerText(a, q.key);
+    if (r) rows.push({ label: q.short, ...r });
+  }
   return (
     <dl className="qa">
-      {HEALTH_LABELS.filter(([k]) => a[k] !== "" && a[k] !== undefined).map(([k, label]) => (
-        <div key={k}>
-          <dt>{label}</dt>
-          <dd>{k === "practiced_before" ? (a[k] === "yes" ? "כן" : "לא") : String(a[k])}</dd>
+      {rows.map((r) => (
+        <div key={r.label} className={r.flagged ? "qa-flag" : undefined}>
+          <dt>{r.label}</dt>
+          <dd>{r.value}{r.details && <span className="qa-details">{r.details}</span>}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/** עריכה של ליאור. האישור והחתימה של המתאמן נשארים כמו שהם. */
+function HealthEditor({ m, record, onCancel, onSaved }: {
+  m: Member; record: HealthRecord; onCancel: () => void; onSaved: () => Promise<void>;
+}) {
+  const [a, setA] = useState<HealthAnswers>(() => ({ ...fromStored(record.answers, m), declaration_accepted: record.answers.declaration_accepted }));
+  const [errors, setErrors] = useState<HealthErrors>({});
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const set = <K extends keyof HealthAnswers>(k: K, v: HealthAnswers[K]) => {
+    setA((s) => ({ ...s, [k]: v }));
+    if (errors[k as string]) setErrors((e) => ({ ...e, [k]: undefined }));
+  };
+  async function save(ev: FormEvent) {
+    ev.preventDefault();
+    const e = validateHealth(a, { requireDeclaration: false });
+    setErrors(e);
+    const firstBad = Object.keys(e)[0];
+    if (firstBad) { document.getElementById(`he-${firstBad}`)?.focus(); return; }
+    setBusy(true);
+    try {
+      await api.updateHealthDeclaration(m.id, a);
+      await onSaved();
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save} className="stack" noValidate style={{ marginTop: 12 }}>
+      {record.form_version !== "v2" && (
+        <p className="notice notice--info">זו הצהרה בפורמט הישן. התשובות הקודמות מופיעות למטה לעיון, וצריך לסמן כן או לא בכל שאלה.</p>
+      )}
+      {record.form_version !== "v2" && <HealthView a={record.answers} />}
+      <HealthFields a={a} set={set} errors={errors} idPrefix="he" />
+      <div className="btn-row">
+        <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? "בשמירה…" : "שמירת השינויים"}</button>
+        <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>ביטול</button>
+      </div>
+    </form>
   );
 }
 

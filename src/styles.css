@@ -836,3 +836,9 @@ strong, b { font-weight: 700; }
 }
 .alert-link:disabled { color: var(--muted); cursor: default; }
 .danger-zone { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* הצהרת בריאות */
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.yes-no .choice { flex: 1; justify-content: center; min-height: 48px; }
+.qa-flag dt { color: var(--accent-ink); }
+.qa-details { display: block; color: var(--muted); font-size: var(--t-sec); margin-top: 2px; }

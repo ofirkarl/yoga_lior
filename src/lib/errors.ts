@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   cannot_delete_admin: "אי אפשר למחוק חשבון של מנהלת.",
   member_not_found: "המתאמן לא נמצא. אולי הוא כבר נמחק.",
   delete_failed: "המחיקה לא הושלמה. כדאי לנסות שוב בעוד רגע.",
+  health_not_found: "עוד אין הצהרת בריאות לעריכה. אפשר לבקש מהמתאמן למלא אותה.",
   invalid_input: "אחד הערכים לא תקין. כדאי לבדוק ולנסות שוב.",
   session_unavailable: "השיעור הזה כבר לא פתוח להרשמה.",
   session_started: "השיעור כבר התחיל.",

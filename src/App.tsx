@@ -78,9 +78,15 @@ function Gate() {
   if (profile.must_change_password) return <ChangePassword onDone={loadProfile} />;
   if (profile.role === "admin" && profile.status === "active") return <AdminMain profile={profile} />;
   if (showHealth || (profile.status === "active" && !hasHealth))
-    return <HealthForm profile={profile} onDone={() => { setShowHealth(false); loadProfile(); }} />;
+    return (
+      <HealthForm
+        profile={profile}
+        onDone={() => { setShowHealth(false); loadProfile(); }}
+        onCancel={hasHealth ? () => setShowHealth(false) : undefined}
+      />
+    );
   if (profile.status !== "active") return <Pending profile={profile} hasHealth={hasHealth} onFillHealth={() => setShowHealth(true)} />;
-  return <Main profile={profile} onProfileSaved={loadProfile} />;
+  return <Main profile={profile} onProfileSaved={loadProfile} onUpdateHealth={() => setShowHealth(true)} />;
 }
 
 /** לשונית פתיחה מהקישור (לחיצה על התראה על מקום שהתפנה מובילה ל-?tab=mine) */
@@ -90,7 +96,7 @@ function initialTab(): Tab {
   return TABS.some((x) => x.id === t) ? (t as Tab) : "schedule";
 }
 
-function Main({ profile, onProfileSaved }: { profile: Profile; onProfileSaved: () => void }) {
+function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; onProfileSaved: () => void; onUpdateHealth: () => void }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [refreshKey, setRefreshKey] = useState(0);
   const [balance, setBalance] = useState<Balance | null>(null);
@@ -112,7 +118,7 @@ function Main({ profile, onProfileSaved }: { profile: Profile; onProfileSaved: (
     <>
       {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} />}
       {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} />}
-      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} />}
+      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} />}
       <nav className="tabbar" aria-label="ניווט ראשי">
         <ul>
           {TABS.map(({ id, label, Icon }) => (

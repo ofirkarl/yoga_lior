@@ -26,8 +26,8 @@ function whatsappLink(phone: string, text: string): string {
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
 
-export function MyCard({ profile, refreshKey, onProfileSaved, onChanged }: {
-  profile: Profile; refreshKey: number; onProfileSaved: () => void; onChanged?: () => void;
+export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdateHealth }: {
+  profile: Profile; refreshKey: number; onProfileSaved: () => void; onChanged?: () => void; onUpdateHealth?: () => void;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -215,6 +215,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged }: {
         <InstallHelpButton />
       </div>
 
+      {onUpdateHealth && (
+        <button type="button" className="btn btn--ghost btn--block" onClick={onUpdateHealth}>
+          עדכון הצהרת הבריאות
+        </button>
+      )}
       <button type="button" className="btn btn--ghost btn--block" onClick={() => api.signOut()}>
         יציאה מהחשבון
       </button>
