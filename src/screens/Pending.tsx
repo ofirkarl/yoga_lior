@@ -1,3 +1,4 @@
+import { BrandWord } from "../components/Brand";
 import { api } from "../lib/api";
 import type { Profile } from "../lib/types";
 
@@ -6,8 +7,8 @@ export function Pending({ profile, hasHealth, onFillHealth }: { profile: Profile
   return (
     <main id="main" className="page page--plain">
       <div className="brand">
-        <img src="/icon.svg" alt="" />
-        <p className="brand-name">יוגה עם ליאור</p>
+        <img src="/logo-sage.svg" alt="" />
+        <BrandWord as="p" />
       </div>
       {blocked ? (
         <>

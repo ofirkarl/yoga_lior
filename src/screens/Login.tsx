@@ -1,3 +1,4 @@
+import { BrandWord } from "../components/Brand";
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
@@ -37,8 +38,8 @@ export function Login() {
   return (
     <main id="main" className="page page--plain">
       <div className="brand">
-        <img src="/icon.svg" alt="" />
-        <p className="brand-name">יוגה עם ליאור</p>
+        <img src="/logo-sage.svg" alt="" />
+        <BrandWord as="p" />
       </div>
 
       <InstallCard />

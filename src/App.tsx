@@ -14,6 +14,7 @@ import { MyClasses } from "./screens/MyClasses";
 import { MyCard } from "./screens/MyCard";
 import { ControlRoom, type AdminTab } from "./admin/ControlRoom";
 import { useNavTab } from "./lib/backNav";
+import { AppHeader } from "./components/Brand";
 import { FirstSetup } from "./components/FirstSetup";
 import { Shop } from "./admin/Shop";
 import { Members } from "./admin/Members";
@@ -142,6 +143,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
 
   return (
     <>
+      <AppHeader />
       {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={() => { sessionStorage.setItem("scroll-to", "shop"); setTab("card"); }} />}
       {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} switcher={switcher} />}
       {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} switcher={switcher} balance={chip} />}
@@ -200,6 +202,7 @@ function AdminMain({ profile }: { profile: Profile }) {
 
   return (
     <>
+      <AppHeader />
       {tab === "room" && <ControlRoom name={profile.full_name} go={setTab} />}
       {tab === "members" && <Members />}
       {tab === "classes" && <Classes />}
