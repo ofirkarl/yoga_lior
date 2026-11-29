@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatMoney, METHOD_LABEL } from "../lib/format";
-import type { Entitlement, HealthAnswers, HealthRecord, Member, PaymentMethod, Product } from "../lib/types";
+import type { Entitlement, HealthAnswers, HealthRecord, Member, Order, PaymentMethod, Product } from "../lib/types";
 import { answerText, fromStored, HEALTH_QUESTIONS, validateHealth, type HealthErrors } from "../lib/health";
 import { HealthFields } from "../components/HealthFields";
 import { ShareCredentials } from "./ShareCredentials";
@@ -214,9 +214,30 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   const [busy, setBusy] = useState(false);
   const [tempPw, setTempPw] = useState<string | null>(null);
 
+  const [receipts, setReceipts] = useState<Order[]>([]);
+  const [receiptFor, setReceiptFor] = useState<Order | null>(null);
+  const [receiptEmail, setReceiptEmail] = useState("");
+
   useEffect(() => {
     api.getHealthDeclaration(m.id).then(setHealth).catch(() => setHealth(null));
+    api.getMemberReceipts(m.id).then(setReceipts).catch(() => setReceipts([]));
   }, [m.id]);
+
+  async function sendReceipt(e: FormEvent) {
+    e.preventDefault();
+    if (!receiptFor) return;
+    setBusy(true);
+    try {
+      const to = await api.sendReceipt(receiptFor.id, receiptEmail.trim() || undefined);
+      toast(`הקבלה נשלחה ל-${to}.`);
+      setReceiptFor(null);
+      setReceipts(await api.getMemberReceipts(m.id));
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const cards = m.entitlements.filter((e) => e.status === "active" && e.valid_until >= today());
   const old = m.entitlements.filter((e) => !cards.includes(e));
@@ -306,6 +327,44 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
         ))}
         {old.length > 0 && <p className="row-sub">{old.length} כרטיסיות קודמות</p>}
       </section>
+
+      {receipts.length > 0 && (
+        <section aria-labelledby="rc-h">
+          <h3 id="rc-h">קבלות</h3>
+          <ul className="row-list card">
+            {receipts.map((o) => (
+              <li key={o.id}>
+                <div className="row-head">
+                  <span>{o.title}<span className="row-sub" style={{ display: "block" }}>
+                    {formatDate(o.paid_at ?? o.created_at)} · {o.receipt_sent_at ? `נשלחה במייל ${formatDate(o.receipt_sent_at)}` : "עוד לא נשלחה במייל"}
+                  </span></span>
+                  <span className="row-sub">{formatMoney(o.amount_ils)}</span>
+                </div>
+                {receiptFor?.id === o.id ? (
+                  <form className="stack-sm" onSubmit={sendReceipt}>
+                    <Field label="לאיזה מייל לשלוח" hint={m.email ? `ריק: ל-${m.email}` : "בחשבון הזה אין מייל, צריך לכתוב כתובת."}>
+                      {({ id, describedBy }) => (
+                        <input id={id} className="input input--ltr" type="email" value={receiptEmail} aria-describedby={describedBy}
+                          onChange={(ev) => setReceiptEmail(ev.target.value)} placeholder={m.email ?? "name@example.com"} />
+                      )}
+                    </Field>
+                    <div className="btn-row">
+                      <button type="submit" className="btn btn--primary" disabled={busy || (!m.email && !receiptEmail.trim())}>{busy ? "שולחים…" : "שליחת הקבלה"}</button>
+                      <button type="button" className="btn btn--ghost" onClick={() => setReceiptFor(null)}>חזרה</button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="btn-row" style={{ marginTop: 4 }}>
+                    <button type="button" className="btn btn--ghost" onClick={() => { setReceiptEmail(""); setReceiptFor(o); }}>
+                      שליחת קבלה במייל<span className="visually-hidden"> על {o.title}</span>
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <form className="card stack" onSubmit={pay} aria-labelledby="pay-h">
         <h3 id="pay-h">רישום תשלום</h3>

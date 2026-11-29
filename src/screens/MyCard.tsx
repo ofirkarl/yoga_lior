@@ -94,6 +94,34 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   const today = dayKey(new Date().toISOString());
   const active = (ents ?? []).filter((e) => e.status === "active" && e.valid_until >= today);
   const past = (ents ?? []).filter((e) => !active.includes(e));
+  const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
+
+  async function openReceipt(id: string) {
+    // החלון נפתח מיד, כדי שדפדפן הטלפון לא יחסום אותו
+    const w = window.open("", "_blank");
+    setReceiptBusy(id);
+    try {
+      const url = await api.getReceiptLink(id);
+      if (w) w.location.href = url; else window.location.href = url;
+    } catch (e) {
+      w?.close();
+      toast(errorMessage(e));
+    } finally {
+      setReceiptBusy(null);
+    }
+  }
+
+  async function mailReceipt(id: string) {
+    setReceiptBusy(id);
+    try {
+      toast(`הקבלה נשלחה ל-${await api.sendReceipt(id)}.`);
+    } catch (e) {
+      toast(errorMessage(e));
+    } finally {
+      setReceiptBusy(null);
+    }
+  }
+
   const pending = orders.filter((o) => o.status === "pending");
   const history = orders.filter((o) => o.status !== "pending");
 
@@ -227,9 +255,21 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           <summary>היסטוריה</summary>
           <ul className="row-list">
             {history.map((o) => (
-              <li key={o.id} className="row-head">
-                <span>{o.title}<span className="row-sub" style={{ display: "block" }}>{formatDate(o.created_at)}</span></span>
-                <span className="row-sub">{o.status === "paid" ? formatMoney(o.amount_ils) : "בוטלה"}</span>
+              <li key={o.id}>
+                <div className="row-head">
+                  <span>{o.title}<span className="row-sub" style={{ display: "block" }}>{formatDate(o.created_at)}</span></span>
+                  <span className="row-sub">{o.status === "paid" ? formatMoney(o.amount_ils) : "בוטלה"}</span>
+                </div>
+                {o.has_receipt && (
+                  <div className="btn-row" style={{ marginTop: 4 }}>
+                    <button type="button" className="btn btn--ghost" disabled={receiptBusy === o.id} onClick={() => openReceipt(o.id)}>
+                      הצגת הקבלה<span className="visually-hidden"> של {o.title}</span>
+                    </button>
+                    <button type="button" className="btn btn--ghost" disabled={receiptBusy === o.id} onClick={() => mailReceipt(o.id)}>
+                      שליחה למייל<span className="visually-hidden"> של הקבלה על {o.title}</span>
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
             {past.map((e) => (

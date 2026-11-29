@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildFormBody, parseWebhook, readDocument, readFormResponse, readPluginId, readToken } from "./logic.ts";
+import { buildFormBody, parseWebhook, readDocument, readDownloadLink, readFormResponse, readPluginId, readToken, validEmail } from "./logic.ts";
 
 const ORDER = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const base = {
@@ -57,5 +57,19 @@ describe("parseWebhook", () => {
   test("בלי מזהה הזמנה תקין: מתעלמים", () => {
     expect(parseWebhook({ id: "doc", external_data: "not-a-uuid" })).toBeNull();
     expect(parseWebhook({ external_data: ORDER })).toBeNull();
+  });
+});
+
+describe("קבלות", () => {
+  test("קישור להורדה, עדיפות לעברית", () => {
+    expect(readDownloadLink({ en: "https://x/en.pdf", he: "https://x/he.pdf" })).toBe("https://x/he.pdf");
+    expect(readDownloadLink({ origin: "https://x/o.pdf" })).toBe("https://x/o.pdf");
+    expect(readDownloadLink({ he: "http://insecure" })).toBeNull();
+    expect(readDownloadLink(null)).toBeNull();
+  });
+  test("בדיקת אימייל", () => {
+    expect(validEmail(" Dana@Example.com ")).toBe("dana@example.com");
+    expect(validEmail("not-an-email")).toBeNull();
+    expect(validEmail(undefined)).toBeNull();
   });
 });

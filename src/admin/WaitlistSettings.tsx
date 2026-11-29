@@ -82,9 +82,10 @@ export function WaitlistSettings() {
   return (
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">הגדרות</h2></div>
+      <div className="card settings-panel">
       {pay && (
-        <div className="card stack">
-          <h3 style={{ margin: 0 }}>תשלום באפליקציה</h3>
+        <div className="settings-group stack">
+          <h3>תשלום באפליקציה</h3>
           <p style={{ margin: 0 }}>
             מתאמנים משלמים בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay, Google Pay), מורנינג מפיקה מסמך ושולחת אותו,
             והכרטיסייה נפתחת לבד. כשזה כבוי, הזמנות מתואמות בוואטסאפ ומאושרות ידנית כמו היום.
@@ -118,8 +119,8 @@ export function WaitlistSettings() {
         </div>
       )}
       {rules && (
-        <div className="card stack">
-          <h3 style={{ margin: 0 }}>קיום שיעור</h3>
+        <div className="settings-group stack">
+          <h3>קיום שיעור</h3>
           <label className="checkbox-line">
             <input type="checkbox" checked={rules.auto} onChange={(e) => setRules({ ...rules, auto: e.target.checked })} />
             <span>
@@ -154,9 +155,10 @@ export function WaitlistSettings() {
           </Field>
         </div>
       )}
-      <div className="card stack">
+      <div className="settings-group stack">
+        <h3>רשימת המתנה</h3>
         <p style={{ margin: 0 }}>כשמתפנה מקום בשיעור מלא, מי שראשון בתור מקבל הודעה, והמקום נשמר לזמן קצוב. אם אין אישור, הוא עובר לבא בתור.</p>
-        <Field label="רשימת המתנה: כמה זמן המקום נשמר">
+        <Field label="כמה זמן המקום נשמר">
           {({ id }) => (
             <select id={id} className="select" value={hold} onChange={(e) => setHold(Number(e.target.value))}>
               {HOLD.map((m) => <option key={m} value={m}>{minutesText(m)}</option>)}
@@ -170,16 +172,22 @@ export function WaitlistSettings() {
             </select>
           )}
         </Field>
+      </div>
+      <div className="settings-group stack">
+        <h3>יצירת קשר</h3>
         <Field label="טלפון לוואטסאפ על תשלומים" hint="מתאמנים שמזמינים כרטיסייה יוכלו לשלוח הודעה למספר הזה כדי לתאם תשלום. אפשר להשאיר ריק." error={phoneOk ? undefined : "מספר טלפון לא תקין"}>
           {({ id, describedBy }) => (
             <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby={describedBy} aria-invalid={!phoneOk} />
           )}
         </Field>
-        {dirty && (
+      </div>
+      {dirty && (
+        <div className="settings-save">
           <button type="button" className="btn btn--primary btn--block" onClick={save} disabled={busy || !phoneOk}>
             {busy ? "בשמירה…" : "שמירת ההגדרות"}
           </button>
-        )}
+        </div>
+      )}
       </div>
     </section>
   );

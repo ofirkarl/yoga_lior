@@ -842,3 +842,10 @@ strong, b { font-weight: 700; }
 .yes-no .choice { flex: 1; justify-content: center; min-height: 48px; }
 .qa-flag dt { color: var(--accent-ink); }
 .qa-details { display: block; color: var(--muted); font-size: var(--t-sec); margin-top: 2px; }
+
+/* הגדרות: מסגרת אחת, קבוצות מופרדות בקו דק */
+.settings-panel { padding: 0; }
+.settings-group { padding: 20px; }
+.settings-group + .settings-group { border-top: 1px solid color-mix(in srgb, var(--ink, #2b2a26) 10%, transparent); }
+.settings-group h3 { margin: 0 0 4px; font-size: 1.125rem; font-weight: 700; color: var(--ink, #2b2a26); }
+.settings-save { position: sticky; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); border-radius: 0 0 inherit inherit; padding: 12px 20px 16px; background: inherit; border-top: 1px solid color-mix(in srgb, var(--ink, #2b2a26) 10%, transparent); }

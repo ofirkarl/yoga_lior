@@ -3,6 +3,9 @@
 //   1. מהאפליקציה (משתמש מחובר, עם Authorization):
 //      { "action": "checkout", "product_id": "<uuid>" } → פותח הזמנה ומחזיר { url } של דף התשלום
 //      { "action": "test" }                              → הזמנת בדיקה של 1 ₪, למנהלת בלבד
+//      { "action": "receipt", "order_id": "<uuid>" }    → קישור ל-PDF של הקבלה
+//      { "action": "receipt", "order_id": "<uuid>", "send": true, "email"?: "..." } → שליחת הקבלה למייל
+//      (לבעל ההזמנה או למנהלת בלבד)
 //   2. ממורנינג, אחרי תשלום: POST לכתובת ?token=<סוד> עם פרטי המסמך שהופק.
 //      ההזמנה נסגרת רק אחרי שהמסמך נבדק מול מורנינג (קיים, הסכום תואם).
 //
@@ -11,8 +14,8 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  API_BASE, AUTH_BASE, buildFormBody, parseWebhook, readDocument, readFormResponse, readPluginId, readToken,
-  type MorningEnv,
+  API_BASE, AUTH_BASE, buildFormBody, parseWebhook, readDocument, readDownloadLink, readFormResponse, readPluginId,
+  readToken, validEmail, type MorningEnv,
 } from "./logic.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -92,6 +95,18 @@ async function pluginId(docType: number): Promise<string> {
   return id;
 }
 
+/** שולח את המסמך למייל דרך מורנינג */
+async function emailDocument(docId: string, email: string): Promise<boolean> {
+  const { status, data } = await morning(`/documents/${encodeURIComponent(docId)}/email`, {
+    method: "POST",
+    body: { emails: [email] },
+  });
+  const d = (data ?? {}) as Record<string, unknown>;
+  const failed = status >= 300 || d.success === false || (d.errorCode !== undefined && d.errorCode !== null && Number(d.errorCode) !== 0);
+  if (failed) console.error("morning email failed", status, d.errorCode ?? "");
+  return !failed;
+}
+
 // ---------- השרת ----------
 
 Deno.serve(async (req) => {
@@ -139,6 +154,19 @@ Deno.serve(async (req) => {
         const final = ["order_not_found", "amount_mismatch", "order_not_pending"].some((c) => error.message.includes(c));
         return reply(final ? 200 : 500, { ok: false, error: final ? error.message : "retry" });
       }
+      // הקבלה למייל של המתאמן, פעם אחת בלבד. כישלון כאן לא מבטל את התשלום.
+      try {
+        const { data: o } = await admin.from("orders").select("user_id, receipt_sent_at").eq("id", hook.orderId).maybeSingle();
+        if (o && !o.receipt_sent_at) {
+          const { data: prof } = await admin.from("profiles").select("email").eq("id", o.user_id).maybeSingle();
+          const email = validEmail(prof?.email);
+          if (email && await emailDocument(hook.documentId, email)) {
+            await admin.from("orders").update({ receipt_sent_at: new Date().toISOString() }).eq("id", hook.orderId);
+          }
+        }
+      } catch (e) {
+        console.error("auto receipt email failed", String(e));
+      }
       return reply(200, { ok: true });
     } catch (e) {
       console.error("morning webhook error", String(e));
@@ -159,6 +187,35 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch {
     return reply(400, { error: "bad_json" });
+  }
+
+  // ----- קבלה: קישור או שליחה למייל -----
+  if (body.action === "receipt" && typeof body.order_id === "string") {
+    // דרך הטוקן של המשתמש: מתאמן רואה רק את ההזמנות שלו, מנהלת את כולן
+    const { data: o } = await asCaller.from("orders").select("id, user_id, status, provider_ref").eq("id", body.order_id).maybeSingle();
+    if (!o) return reply(404, { error: "order_not_found" });
+    if (o.status !== "paid" || !o.provider_ref) return reply(400, { error: "receipt_not_ready" });
+    try {
+      if (body.send === true) {
+        let email = validEmail(body.email);
+        if (body.email !== undefined && body.email !== null && body.email !== "" && !email) return reply(400, { error: "bad_email" });
+        if (!email) {
+          const { data: prof } = await admin.from("profiles").select("email").eq("id", o.user_id).maybeSingle();
+          email = validEmail(prof?.email);
+        }
+        if (!email) return reply(400, { error: "email_required" });
+        if (!(await emailDocument(o.provider_ref, email))) return reply(502, { error: "receipt_send_failed" });
+        await admin.from("orders").update({ receipt_sent_at: new Date().toISOString() }).eq("id", o.id);
+        return reply(200, { sent: true, email });
+      }
+      const { status, data } = await morning(`/documents/${encodeURIComponent(o.provider_ref)}/download/links`);
+      const link = status < 300 ? readDownloadLink(data) : null;
+      if (!link) return reply(502, { error: "receipt_link_failed" });
+      return reply(200, { url: link });
+    } catch (e) {
+      console.error("receipt error", String(e));
+      return reply(502, { error: "receipt_link_failed" });
+    }
   }
 
   let order: { id: string; title: string; amount_ils: number | string } | null = null;

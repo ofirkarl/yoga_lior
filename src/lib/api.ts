@@ -24,6 +24,11 @@ function must<T>(res: { data: T; error: unknown }): T {
 
 export type { Session };
 
+function toOrder(o: Order & { provider_ref?: string | null }): Order {
+  const { provider_ref, ...rest } = o;
+  return { ...rest, amount_ils: Number(o.amount_ils), has_receipt: o.status === "paid" && !!provider_ref };
+}
+
 export const api = {
   async getSession(): Promise<Session | null> {
     const { data } = await supabase.auth.getSession();
@@ -177,10 +182,37 @@ export const api = {
   async getMyOrders(): Promise<Order[]> {
     const rows = must(
       await supabase.from("orders")
-        .select("id, product_id, title, amount_ils, status, payment_url, created_at, paid_at")
+        .select("id, product_id, title, amount_ils, status, payment_url, created_at, paid_at, provider_ref, receipt_sent_at")
         .order("created_at", { ascending: false }).limit(30),
-    ) as Order[];
-    return rows.map((o) => ({ ...o, amount_ils: Number(o.amount_ils) }));
+    ) as (Order & { provider_ref: string | null })[];
+    return rows.map(toOrder);
+  },
+
+  /** הזמנות ששולמו באפליקציה של מתאמנת מסוימת, למנהלת */
+  async getMemberReceipts(userId: string): Promise<Order[]> {
+    const rows = must(
+      await supabase.from("orders")
+        .select("id, product_id, title, amount_ils, status, payment_url, created_at, paid_at, provider_ref, receipt_sent_at")
+        .eq("user_id", userId).eq("status", "paid").not("provider_ref", "is", null)
+        .order("paid_at", { ascending: false }).limit(20),
+    ) as (Order & { provider_ref: string | null })[];
+    return rows.map(toOrder);
+  },
+
+  /** קישור ל-PDF של הקבלה */
+  async getReceiptLink(orderId: string): Promise<string> {
+    const { data, error } = await supabase.functions.invoke("morning", { body: { action: "receipt", order_id: orderId } });
+    if (error) throw await functionError(error);
+    return (data as { url: string }).url;
+  },
+
+  /** שליחת הקבלה למייל. בלי כתובת: למייל של המתאמן. */
+  async sendReceipt(orderId: string, email?: string): Promise<string> {
+    const { data, error } = await supabase.functions.invoke("morning", {
+      body: { action: "receipt", order_id: orderId, send: true, ...(email ? { email } : {}) },
+    });
+    if (error) throw await functionError(error);
+    return (data as { email: string }).email;
   },
 
   async getContactPhone(): Promise<string | null> {

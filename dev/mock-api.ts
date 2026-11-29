@@ -151,7 +151,7 @@ export const api = {
     return o;
   },
   async cancelOrder(id: string) { await wait(); const o = mockOrders.find((x) => x.id === id); if (o) o.status = "cancelled"; },
-  async getMyOrders() { await wait(); return mockOrders.map((o) => ({ ...o })); },
+  async getMyOrders() { await wait(); return mockOrders.map((o) => ({ ...o, has_receipt: o.status === "paid" })); },
   async getContactPhone() { return "0501234567"; },
   async setContactPhone() { await wait(); },
   async getPendingOrders() {
@@ -191,6 +191,9 @@ export const api = {
   async setOnlinePayments() {},
   async startCheckout() { await wait(); return location.pathname + "?tab=card&paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#pay"; },
   async startTestPayment() { await wait(); return location.pathname + "?paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#admin"; },
+  async getMemberReceipts() { await wait(); return mockOrders.filter((o) => o.status === "paid").map((o) => ({ ...o, has_receipt: true })); },
+  async getReceiptLink() { await wait(); return "https://example.com/receipt.pdf"; },
+  async sendReceipt(_id: string, email?: string) { await wait(); return email || "dana@example.com"; },
   async getOrderStatus() { await wait(); return "paid" as const; },
   async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
   async setClassRules() {},

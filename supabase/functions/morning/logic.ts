@@ -101,3 +101,21 @@ export function readDocument(data: unknown): { amount: number; type: number } | 
   if (!Number.isFinite(amount) || !Number.isFinite(type)) return null;
   return { amount, type };
 }
+
+/** קישור ל-PDF של המסמך מתוך /documents/{id}/download/links (עדיפות לעברית) */
+export function readDownloadLink(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  for (const k of ["he", "origin", "en"]) {
+    const v = d[k];
+    if (typeof v === "string" && /^https:\/\//.test(v)) return v;
+  }
+  for (const v of Object.values(d)) if (typeof v === "string" && /^https:\/\//.test(v)) return v;
+  return null;
+}
+
+export function validEmail(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const e = v.trim().toLowerCase();
+  return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
+}

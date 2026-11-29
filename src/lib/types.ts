@@ -69,6 +69,9 @@ export interface Order {
   payment_url: string | null;
   created_at: string;
   paid_at: string | null;
+  /** יש קבלה במורנינג (תשלום באפליקציה) */
+  has_receipt?: boolean;
+  receipt_sent_at?: string | null;
 }
 
 export interface PendingOrder {
