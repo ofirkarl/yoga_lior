@@ -376,6 +376,16 @@ export const api = {
     ) as { id: string; title: string; starts_at: string; kind: string }[];
   },
 
+  // ---------- אילו התראות יוצאות ----------
+  async getNotifyPrefs(): Promise<Record<string, boolean>> {
+    const r = must(await supabase.from("settings").select("notify_prefs").single()) as { notify_prefs: Record<string, boolean> | null };
+    return r.notify_prefs ?? {};
+  },
+
+  async setNotifyPrefs(p: Record<string, boolean>): Promise<void> {
+    must(await supabase.rpc("admin_set_notify_prefs", { p }));
+  },
+
   // ---------- הודעה מיוחדת ----------
   async getAnnouncement(): Promise<Announcement> {
     const r = must(await supabase.from("settings").select("announcement, announcement_until").single()) as { announcement: string | null; announcement_until: string | null };

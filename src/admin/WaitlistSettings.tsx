@@ -23,6 +23,16 @@ function minutesText(m: number): string {
 }
 
 /** הגדרות רשימת ההמתנה: כמה זמן מקום שמור, ומתי עוברים להודעה לכולן */
+const NOTIFY_KEYS: { key: string; who: "admin" | "member"; label: string; hint?: string }[] = [
+  { key: "signup", who: "admin", label: "בקשת הצטרפות חדשה" },
+  { key: "order", who: "admin", label: "הזמנה חדשה שממתינה לתשלום" },
+  { key: "paid", who: "admin", label: "תשלום התקבל באפליקציה" },
+  { key: "auto_cancel", who: "admin", label: "שיעור בוטל אוטומטית" },
+  { key: "waitlist", who: "member", label: "התפנה מקום מרשימת ההמתנה", hint: "בלי ההתראה, מתאמנת תראה את המקום רק כשתפתח את האפליקציה." },
+  { key: "cancelled", who: "member", label: "שיעור שהיא רשומה אליו בוטל" },
+  { key: "moved", who: "member", label: "שינוי מועד לשיעור שהיא רשומה אליו" },
+];
+
 export function WaitlistSettings() {
   const [hold, setHold] = useState<number | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -35,12 +45,15 @@ export function WaitlistSettings() {
   const [pay, setPay] = useState<OnlinePayments | null>(null);
   const [savedPay, setSavedPay] = useState<OnlinePayments | null>(null);
   const [testing, setTesting] = useState(false);
+  const [notify, setNotify] = useState<Record<string, boolean>>({});
+  const [savedNotify, setSavedNotify] = useState<Record<string, boolean>>({});
   const [ann, setAnn] = useState<Announcement>({ text: "", until: "" });
   const [savedAnn, setSavedAnn] = useState<Announcement>({ text: "", until: "" });
   const toast = useToast();
 
   useEffect(() => {
     api.getClassRules().then((r) => { setRules(r); setSavedRules(r); }).catch((e) => toast(errorMessage(e)));
+    api.getNotifyPrefs().then((n) => { setNotify(n); setSavedNotify(n); }).catch(() => {});
     api.getAnnouncement().then((a) => { const v = { text: a.text ?? "", until: a.until ?? "" }; setAnn(v); setSavedAnn(v); }).catch(() => {});
     api.getOnlinePayments().then((p) => { setPay(p); setSavedPay(p); }).catch(() => {});
     api.getWaitlistTiming()
@@ -56,12 +69,19 @@ export function WaitlistSettings() {
   const rulesDirty = !!rules && !!savedRules && !sameRules(rules, savedRules);
   const payDirty = !!pay && !!savedPay && (pay.on !== savedPay.on || pay.docType !== savedPay.docType);
   const annDirty = (ann.text ?? "").trim() !== (savedAnn.text ?? "").trim() || (ann.until ?? "") !== (savedAnn.until ?? "");
-  const dirty = annDirty || hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
+  const on = (k: string) => notify[k] !== false;
+  const notifyDirty = NOTIFY_KEYS.some(({ key }) => (notify[key] !== false) !== (savedNotify[key] !== false));
+  const dirty = notifyDirty || annDirty || hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty || payDirty;
 
   async function save() {
     setBusy(true);
     try {
       await api.setWaitlistTiming(hold!, open!);
+      if (notifyDirty) {
+        const full = Object.fromEntries(NOTIFY_KEYS.map(({ key }) => [key, notify[key] !== false]));
+        await api.setNotifyPrefs(full);
+        setSavedNotify(full);
+      }
       if (annDirty) {
         await api.setAnnouncement({ text: (ann.text ?? "").trim(), until: ann.until || null });
         setSavedAnn({ text: (ann.text ?? "").trim(), until: (ann.text ?? "").trim() ? ann.until : "" });
@@ -105,6 +125,25 @@ export function WaitlistSettings() {
                 onChange={(e) => setAnn({ ...ann, until: e.target.value })} />
             )}
           </Field>
+        </div>
+      </Collapse>
+      <Collapse id="set-notify" variant="group" title="התראות לטלפון" meta={`${NOTIFY_KEYS.filter(({ key }) => savedNotify[key] !== false).length} מתוך ${NOTIFY_KEYS.length} פעילות`}>
+        <div className="stack">
+          <p className="row-sub" style={{ margin: 0 }}>אילו התראות יוצאות. ההתראה מגיעה רק למי שהפעילה התראות בטלפון.</p>
+          {(["admin", "member"] as const).map((who) => (
+            <fieldset key={who} className="notify-group">
+              <legend>{who === "admin" ? "לליאור" : "למתאמנות"}</legend>
+              {NOTIFY_KEYS.filter((n) => n.who === who).map((n) => (
+                <label key={n.key} className="checkbox-line">
+                  <input type="checkbox" checked={on(n.key)} onChange={(e) => setNotify({ ...notify, [n.key]: e.target.checked })} />
+                  <span>
+                    {n.label}
+                    {n.hint && <span className="row-sub" style={{ display: "block" }}>{n.hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ))}
         </div>
       </Collapse>
       {pay && (

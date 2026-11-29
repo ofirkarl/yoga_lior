@@ -762,4 +762,19 @@ select t.ok(not exists (select 1 from class_sessions where template_id = :'tp'
   and (starts_at at time zone 'Asia/Jerusalem')::time <> '20:15'), 'כל המופעים עברו לשעה החדשה');
 select t.ok(not exists (select template_day from class_sessions where template_id = :'tp' group by 1 having count(*) > 1), 'אין שני מופעים באותו יום');
 
+-- ===== התראות למתאמנות: שינוי מועד וביטול ידני =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_save_session(:'ws', jsonb_build_object('title', 'סדנת נשימה', 'kind', 'workshop',
+  'starts_at', (now() + interval '11 days')::text, 'duration_min', 120, 'min_participants', 2, 'max_participants', 10));
+select admin_cancel_session(:'ws', 'הסטודיו סגור');
+select t.fails($q$select admin_set_notify_prefs('{"signup": "yes"}')$q$, 'invalid_input', 'הגדרת התראות לא תקינה נדחית');
+select admin_set_notify_prefs('{"paid": false}');
+reset role;
+select t.ok((select count(*) from net.requests where body->>'event' = 'class_moved' and body->>'session_id' = :'ws'
+  and body->'user_ids' ? '00000000-0000-0000-0000-0000000000d1') = 1, 'שינוי מועד שולח הודעה לנרשמת');
+select t.ok((select count(*) from net.requests where body->>'event' = 'class_cancelled_admin' and body->>'session_id' = :'ws'
+  and body->'user_ids' ? '00000000-0000-0000-0000-0000000000d1') = 1, 'ביטול ידני שולח הודעה לנרשמת');
+select t.ok((select notify_prefs = '{"paid": false}' from settings), 'ליאור בוחרת אילו התראות יוצאות');
+
 \echo 'כל הבדיקות עברו'

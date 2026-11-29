@@ -8,6 +8,9 @@
 //      { "event": "order_paid", "order_id": "<uuid>" }  → תשלום מקוון שאושר
 //      { "event": "class_auto_cancelled", "session_id": "<uuid>", "booked": 2 }  → למנהלות
 //      { "event": "class_cancelled_members", "session_id": "<uuid>" }            → למי שהיו רשומים
+//      { "event": "class_cancelled_admin", "session_id": "<uuid>", "user_ids": [...] } → ליאור ביטלה: למי שהיו רשומים
+//      { "event": "class_moved", "session_id": "<uuid>", "old_starts_at": "...", "user_ids": [...] } → שינוי מועד
+//   ליאור בוחרת בהגדרות אילו סוגים יוצאים (settings.notify_prefs, מפתח שחסר = פעיל).
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
 //
@@ -82,6 +85,18 @@ Deno.serve(async (req) => {
 
   if (secret !== null) {
     if (!safeEqual(secret, String(cfg.notify_secret))) return reply(401, { error: "bad_secret" });
+
+    // סוג התראה שליאור כיבתה לא יוצא
+    const PREF: Record<string, string> = {
+      new_signup: "signup", new_order: "order", order_paid: "paid", class_auto_cancelled: "auto_cancel",
+      waitlist_offer: "waitlist", class_cancelled_members: "cancelled", class_cancelled_admin: "cancelled", class_moved: "moved",
+    };
+    const prefKey = PREF[String(body.event)];
+    if (prefKey) {
+      const { data: st } = await admin.from("settings").select("notify_prefs").maybeSingle();
+      const prefs = (st?.notify_prefs ?? {}) as Record<string, unknown>;
+      if (prefs[prefKey] === false) return reply(200, { sent: 0, skipped: "turned_off" });
+    }
 
     if (body.event === "new_signup" && typeof body.user_id === "string") {
       const { data: p } = await admin.from("profiles").select("full_name, email, status").eq("id", body.user_id).maybeSingle();
@@ -181,6 +196,32 @@ Deno.serve(async (req) => {
         };
         targetUsers = [...new Set((bs ?? []).map((x) => x.user_id))];
       }
+    } else if ((body.event === "class_cancelled_admin" || body.event === "class_moved") && typeof body.session_id === "string") {
+      const ids = Array.isArray(body.user_ids) ? (body.user_ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
+      const { data: s } = await admin.from("class_sessions").select("title, starts_at, status, cancel_reason").eq("id", body.session_id).maybeSingle();
+      if (!s) return reply(200, { sent: 0, skipped: "no_session" });
+      if (body.event === "class_cancelled_admin") {
+        if (s.status !== "cancelled") return reply(200, { sent: 0, skipped: "not_cancelled" });
+        const reason = (s.cancel_reason ?? "").trim();
+        payload = {
+          title: "השיעור בוטל",
+          body: `${s.title}, ${whenText(s.starts_at)}.${reason ? ` ${reason}.` : ""} אם נוצלה כניסה, היא חזרה לכרטיסייה.`,
+          url: "/?tab=mine",
+          tag: `cancel-${body.session_id}`,
+        };
+      } else {
+        if (s.status !== "scheduled") return reply(200, { sent: 0, skipped: "not_scheduled" });
+        const old = typeof body.old_starts_at === "string" ? body.old_starts_at : null;
+        payload = {
+          title: "שינוי מועד לשיעור",
+          body: `${s.title} עבר ל${whenText(s.starts_at)}${old ? ` (במקום ${whenText(old)})` : ""}. ההרשמה שלך נשארת. אם המועד החדש לא מתאים, אפשר לבטל באפליקציה.`,
+          url: "/?tab=mine",
+          tag: `moved-${body.session_id}`,
+        };
+      }
+      // רק מי שבאמת קשורה לשיעור
+      const { data: bs } = await admin.from("bookings").select("user_id").eq("session_id", body.session_id).in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+      targetUsers = [...new Set((bs ?? []).map((x) => x.user_id))];
     } else {
       return reply(400, { error: "unknown_event" });
     }

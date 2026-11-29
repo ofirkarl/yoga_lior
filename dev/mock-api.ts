@@ -252,6 +252,8 @@ export const api = {
   async deleteSession() { await wait(); },
   async getSessionZoomUrl() { return ""; },
   async listUpcomingSessions() { await wait(); return sessions.map((x) => ({ id: x.session_id, title: x.title, starts_at: x.starts_at, kind: x.kind })); },
+  async getNotifyPrefs() { return { paid: false }; },
+  async setNotifyPrefs() { await wait(); },
   async getAnnouncement() { return { text: "בשבוע הבא אין שיעור ביום שלישי. נתראה ברביעי 🙂", until: null }; },
   async setAnnouncement() { await wait(); },
   async recordPayment(_p: unknown) { await wait(); },
