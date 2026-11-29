@@ -5,6 +5,8 @@
 //      { "event": "new_signup", "user_id": "<uuid>" }
 //      { "event": "waitlist_offer", "booking_id": "<uuid>" }
 //      { "event": "new_order", "order_id": "<uuid>" }
+//      { "event": "class_auto_cancelled", "session_id": "<uuid>", "booked": 2 }  → למנהלות
+//      { "event": "class_cancelled_members", "session_id": "<uuid>" }            → למי שהיו רשומים
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
 //
@@ -134,6 +136,33 @@ Deno.serve(async (req) => {
       };
       const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
       targetUsers = (admins ?? []).map((a) => a.id);
+    } else if ((body.event === "class_auto_cancelled" || body.event === "class_cancelled_members") && typeof body.session_id === "string") {
+      // שיעור שבוטל אוטומטית כי לא הגיע למינימום: הודעה למנהלות, והודעה נפרדת למי שהיו רשומים
+      const { data: s } = await admin.from("class_sessions").select("title, starts_at, status").eq("id", body.session_id).maybeSingle();
+      if (!s || s.status !== "cancelled") return reply(200, { sent: 0, skipped: "not_cancelled" });
+      const when = whenText(s.starts_at);
+      if (body.event === "class_auto_cancelled") {
+        const booked = Number(body.booked) || 0;
+        payload = {
+          title: "שיעור בוטל אוטומטית",
+          body: `${s.title}, ${when}. ${booked === 0 ? "לא היו נרשמים." : booked === 1 ? "היה נרשם אחד, והכניסה חזרה לכרטיסייה." : `היו ${booked} נרשמים, והכניסות חזרו לכרטיסיות.`}`,
+          url: "/?tab=classes",
+          tag: `cancel-${body.session_id}`,
+        };
+        const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
+        targetUsers = (admins ?? []).map((a) => a.id);
+      } else {
+        const since = new Date(Date.now() - 15 * 60_000).toISOString();
+        const { data: bs } = await admin.from("bookings").select("user_id")
+          .eq("session_id", body.session_id).eq("status", "cancelled").gte("updated_at", since);
+        payload = {
+          title: "השיעור בוטל",
+          body: `${s.title}, ${when}. לא נרשמו מספיק משתתפים. אם נוצלה כניסה, היא חזרה לכרטיסייה.`,
+          url: "/?tab=mine",
+          tag: `cancel-${body.session_id}`,
+        };
+        targetUsers = [...new Set((bs ?? []).map((x) => x.user_id))];
+      }
     } else {
       return reply(400, { error: "unknown_event" });
     }

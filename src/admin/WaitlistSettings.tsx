@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { Field, useToast } from "../components/ui";
+import type { ClassRules } from "../lib/types";
 
 const HOLD = [15, 20, 30, 45, 60, 90, 120];
 const OPEN = [0, 15, 30, 45, 60, 90, 120];
+const MINS = [1, 2, 3, 4, 5, 6];
+const MORNING = ["17:00", "18:00", "19:00", "20:00", "21:00", "22:00"];
+const EVENING = [1, 2, 3, 4, 5, 6, 8, 12, 24];
+const sameRules = (a: ClassRules, b: ClassRules) =>
+  a.auto === b.auto && a.min === b.min && a.morningTime === b.morningTime && a.eveningHours === b.eveningHours;
 
 function minutesText(m: number): string {
   if (m === 0) return "בלי (התור ממשיך עד תחילת השיעור)";
@@ -24,9 +30,12 @@ export function WaitlistSettings() {
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const [savedPhone, setSavedPhone] = useState("");
+  const [rules, setRules] = useState<ClassRules | null>(null);
+  const [savedRules, setSavedRules] = useState<ClassRules | null>(null);
   const toast = useToast();
 
   useEffect(() => {
+    api.getClassRules().then((r) => { setRules(r); setSavedRules(r); }).catch((e) => toast(errorMessage(e)));
     api.getWaitlistTiming()
       .then((t) => { setHold(t.hold); setOpen(t.open); setSaved(t); })
       .catch((e) => toast(errorMessage(e)));
@@ -37,7 +46,8 @@ export function WaitlistSettings() {
   if (hold === null || open === null || !saved) return null;
   const cleanPhone = phone.replace(/[\s-]/g, "");
   const phoneOk = cleanPhone === "" || /^\+?[0-9]{9,15}$/.test(cleanPhone);
-  const dirty = hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone;
+  const rulesDirty = !!rules && !!savedRules && !sameRules(rules, savedRules);
+  const dirty = hold !== saved.hold || open !== saved.open || cleanPhone !== savedPhone || rulesDirty;
 
   async function save() {
     setBusy(true);
@@ -47,8 +57,12 @@ export function WaitlistSettings() {
         await api.setContactPhone(cleanPhone || null);
         setSavedPhone(cleanPhone);
       }
+      if (rules && rulesDirty) {
+        await api.setClassRules(rules);
+        setSavedRules(rules);
+      }
       setSaved({ hold: hold!, open: open! });
-      toast("ההגדרות נשמרו. הן חלות על כל מקום שיתפנה מעכשיו.");
+      toast("ההגדרות נשמרו.");
     } catch (e) {
       toast(errorMessage(e));
     } finally {
@@ -59,6 +73,43 @@ export function WaitlistSettings() {
   return (
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">הגדרות</h2></div>
+      {rules && (
+        <div className="card stack">
+          <h3 style={{ margin: 0 }}>קיום שיעור</h3>
+          <label className="checkbox-line">
+            <input type="checkbox" checked={rules.auto} onChange={(e) => setRules({ ...rules, auto: e.target.checked })} />
+            <span>
+              לבטל שיעור אוטומטית כשאין מספיק נרשמים
+              <span className="row-sub" style={{ display: "block" }}>
+                הכניסות חוזרות לכרטיסיות, ומי שהיו רשומים מקבלים הודעה. בכל שיעור אפשר לבחור "לא לבטל".
+              </span>
+            </span>
+          </label>
+          <Field label="מינימום נרשמים לקיום שיעור">
+            {({ id }) => (
+              <select id={id} className="select" value={rules.min} onChange={(e) => setRules({ ...rules, min: Number(e.target.value) })}>
+                {MINS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field label="שיעור בוקר: עד מתי צריכים להירשם" hint="בערב שלפני השיעור.">
+            {({ id, describedBy }) => (
+              <select id={id} className="select" value={rules.morningTime} aria-describedby={describedBy} onChange={(e) => setRules({ ...rules, morningTime: e.target.value })}>
+                {(MORNING.includes(rules.morningTime) ? MORNING : [rules.morningTime, ...MORNING]).map((t) => <option key={t} value={t}>עד {t}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field label="שיעור ערב: עד מתי צריכים להירשם" hint="זה גם המועד האחרון של מתאמנים לביטול בלי חיוב. השינוי חל על שיעורים שהמועד שלהם עוד לא עבר.">
+            {({ id, describedBy }) => (
+              <select id={id} className="select" value={rules.eveningHours} aria-describedby={describedBy} onChange={(e) => setRules({ ...rules, eveningHours: Number(e.target.value) })}>
+                {(EVENING.includes(rules.eveningHours) ? EVENING : [rules.eveningHours, ...EVENING]).map((h) => (
+                  <option key={h} value={h}>{h === 1 ? "שעה לפני השיעור" : h === 2 ? "שעתיים לפני השיעור" : `${h} שעות לפני השיעור`}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+      )}
       <div className="card stack">
         <p style={{ margin: 0 }}>כשמתפנה מקום בשיעור מלא, מי שראשון בתור מקבל הודעה, והמקום נשמר לזמן קצוב. אם אין אישור, הוא עובר לבא בתור.</p>
         <Field label="רשימת המתנה: כמה זמן המקום נשמר">

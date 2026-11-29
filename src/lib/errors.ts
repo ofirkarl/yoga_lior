@@ -2,6 +2,7 @@
 const MESSAGES: Record<string, string> = {
   not_allowed: "אין הרשאה לפעולה הזו. אם זה נראה לך לא נכון, כדאי לפנות לליאור.",
   health_declaration_required: "לפני ההרשמה הראשונה צריך למלא הצהרת בריאות.",
+  invalid_input: "אחד הערכים לא תקין. כדאי לבדוק ולנסות שוב.",
   session_unavailable: "השיעור הזה כבר לא פתוח להרשמה.",
   session_started: "השיעור כבר התחיל.",
   too_early: "ההרשמה לשיעור הזה עוד לא נפתחה. אפשר להירשם עד חודש מראש.",

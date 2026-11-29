@@ -546,4 +546,43 @@ select t.ok((select status from orders where id = :'o2') = 'cancelled', 'מתא�
 select t.fails(format('select cancel_order(%L)', :'o2'), 'order_not_pending', 'אי אפשר לבטל פעמיים');
 reset role;
 
+-- ===== ביטול אוטומטי כשאין מינימום =====
+select t.ok(not (select auto_cancel from settings), 'הביטול האוטומטי מתחיל כבוי');
+update settings set auto_cancel = true;
+select auto_cancel_sessions(); -- שיעורי הבדיקות הקודמות שמועדם עבר
+delete from net.requests where body->>'event' like 'class_%';
+insert into class_sessions (title, starts_at, duration_min, min_participants, max_participants, zoom_enabled, cancel_deadline)
+values ('אוטומטי', now() + interval '5 hours', 75, 3, 8, false, now()),
+       ('להשאיר', now() + interval '5 hours', 75, 3, 8, false, now()),
+       ('עתידי',  now() + interval '6 days',  75, 3, 8, false, now());
+select t.ok((select count(*) from class_sessions where title in ('אוטומטי', 'להשאיר') and cancel_deadline > now()) = 2, 'מועד הביטול של שיעור חדש עוד לא הגיע');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000c1');
+select t.fails($q$select admin_set_keep_open((select id from class_sessions where title = 'להשאיר'), true)$q$, 'admin_only', 'מתאמנת לא קובעת "לא לבטל"');
+select t.fails($q$select admin_set_class_rules(true, 1, '20:00', 3)$q$, 'admin_only', 'מתאמנת לא משנה את כללי הקיום');
+select t.fails($q$select auto_cancel_sessions()$q$, 'permission denied', 'מתאמנת לא מפעילה ביטול אוטומטי');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_keep_open((select id from class_sessions where title = 'להשאיר'), true);
+reset role;
+
+select t.ok(auto_cancel_sessions() = 0, 'לפני מועד הביטול שום שיעור לא מבוטל');
+update class_sessions set cancel_deadline = now() - interval '1 minute' where title in ('אוטומטי', 'להשאיר');
+select t.ok(auto_cancel_sessions() = 1, 'במועד הביטול מבוטל רק השיעור שחסרים בו נרשמים');
+select t.ok((select status = 'cancelled' and cancel_reason is not null from class_sessions where title = 'אוטומטי'), 'השיעור בוטל אוטומטית, עם סיבה');
+select t.ok((select status = 'scheduled' from class_sessions where title = 'להשאיר'), '"לא לבטל" משאיר את השיעור');
+select t.ok(auto_cancel_sessions() = 0, 'שיעור נבדק פעם אחת בלבד');
+select t.ok((select count(*) from net.requests where body->>'event' = 'class_auto_cancelled') = 1, 'ליאור מקבלת התראה על הביטול');
+
+-- כללי הקיום: X ו-Y
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_class_rules(false, 2, '19:00', 4);
+reset role;
+select t.ok((select min_participants = 2 from class_sessions where title = 'עתידי'), 'המינימום החדש חל על שיעורים עתידיים');
+select t.ok((select cancel_deadline = compute_cancel_deadline(starts_at) from class_sessions where title = 'עתידי'), 'מועד הביטול חושב מחדש');
+select t.ok((select bool_and(min_participants <= 2) from class_templates), 'המינימום החדש חל על המערכת השבועית');
+update class_sessions set cancel_deadline = now() - interval '1 minute' where title = 'עתידי';
+select t.ok(auto_cancel_sessions() = 0, 'כשהביטול האוטומטי כבוי, שום שיעור לא מבוטל');
+
 \echo 'כל הבדיקות עברו'

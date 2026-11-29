@@ -184,6 +184,10 @@ export const api = {
   async getZoomLink() { return "https://zoom.us/j/000"; },
 
   /* ---------- ניהול ---------- */
+  async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
+  async setClassRules() {},
+  async getKeepOpen() { return [] as string[]; },
+  async setKeepOpen() {},
   async getDashboard(): Promise<Dashboard> {
     await wait();
     const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();

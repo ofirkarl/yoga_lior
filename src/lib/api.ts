@@ -4,6 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
+  ClassRules,
 } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
@@ -249,6 +250,29 @@ export const api = {
         .lt("starts_at", to.toISOString())
         .order("starts_at"),
     ) as unknown as AdminSession[];
+  },
+
+  /** כללי הקיום: ביטול אוטומטי, מינימום נרשמים (X) ומועד ההחלטה (Y) */
+  async getClassRules(): Promise<ClassRules> {
+    const r = must(await supabase.from("settings").select("auto_cancel, default_min, morning_cancel_time, evening_cancel_hours").single()) as {
+      auto_cancel: boolean; default_min: number; morning_cancel_time: string; evening_cancel_hours: number;
+    };
+    return { auto: r.auto_cancel, min: r.default_min, morningTime: r.morning_cancel_time.slice(0, 5), eveningHours: r.evening_cancel_hours };
+  },
+
+  async setClassRules(r: ClassRules): Promise<void> {
+    must(await supabase.rpc("admin_set_class_rules", { p_auto: r.auto, p_min: r.min, p_morning_time: r.morningTime, p_evening_hours: r.eveningHours }));
+  },
+
+  /** אילו מהשיעורים סומנו "לא לבטל" */
+  async getKeepOpen(sessionIds: string[]): Promise<string[]> {
+    if (sessionIds.length === 0) return [];
+    const rows = must(await supabase.from("class_sessions").select("id").in("id", sessionIds).eq("keep_open", true)) as { id: string }[];
+    return rows.map((x) => x.id);
+  },
+
+  async setKeepOpen(sessionId: string, keep: boolean): Promise<void> {
+    must(await supabase.rpc("admin_set_keep_open", { p_session: sessionId, p_keep: keep }));
   },
 
   async cancelSession(sessionId: string, reason: string): Promise<number> {

@@ -201,3 +201,13 @@ export interface ImportedBalance {
   claimed_by: string | null;
   claimed_at: string | null;
 }
+
+/** כללי הקיום של שיעור: X נרשמים עד Y */
+export interface ClassRules {
+  auto: boolean;
+  min: number;
+  /** שיעור בוקר: עד השעה הזו בערב שלפני, "HH:MM" */
+  morningTime: string;
+  /** שיעור ערב: כך וכך שעות לפני */
+  eveningHours: number;
+}

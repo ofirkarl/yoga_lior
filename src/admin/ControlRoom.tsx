@@ -21,11 +21,21 @@ function greeting(): string {
 export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => void }) {
   const [d, setD] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [keep, setKeep] = useState<Set<string>>(new Set());
+  const [auto, setAuto] = useState(true);
+  const [keepBusy, setKeepBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setD(await api.getDashboard());
+      const dash = await api.getDashboard();
+      setD(dash);
+      // "לא לבטל" והאם הביטול האוטומטי פועל. אם זה נכשל, חדר הבקרה עדיין מוצג.
+      try {
+        const [kept, rules] = await Promise.all([api.getKeepOpen(dash.upcoming.map((s) => s.session_id)), api.getClassRules()]);
+        setKeep(new Set(kept));
+        setAuto(rules.auto);
+      } catch { /* נשארים עם הערכים הקודמים */ }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -39,6 +49,18 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
     document.addEventListener("visibilitychange", onVis);
     return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, [load]);
+
+  async function toggleKeep(id: string, value: boolean) {
+    setKeepBusy(id);
+    try {
+      await api.setKeepOpen(id, value);
+      setKeep((prev) => { const next = new Set(prev); if (value) next.add(id); else next.delete(id); return next; });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setKeepBusy(null);
+    }
+  }
 
   if (error && !d)
     return (
@@ -67,14 +89,28 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         <section aria-labelledby="attn">
           <h2 id="attn" className="visually-hidden">דורש תשומת לב</h2>
           <ul className="alert-list">
-            {low.map((s) => (
-              <li key={s.session_id} className="alert-item">
-                <span>
-                  <strong>{formatShortWhen(s.starts_at)}, {s.title}: נרשמו {s.studio + s.zoom} מתוך מינימום {s.min}</strong>
-                  ההחלטה אם לקיים: עד {formatDeadline(s.cancel_deadline)}
-                </span>
-              </li>
-            ))}
+            {low.map((s) => {
+              const kept = keep.has(s.session_id);
+              const n = s.studio + s.zoom;
+              return (
+                <li key={s.session_id} className="alert-item">
+                  <span>
+                    <strong>{formatShortWhen(s.starts_at)}, {s.title}: נרשמו {n} מתוך מינימום {s.min}</strong>
+                    {kept
+                      ? "השיעור יתקיים גם בלי מינימום."
+                      : auto
+                        ? <>אם לא יירשמו {s.min} עד {formatDeadline(s.cancel_deadline)}, השיעור יבוטל אוטומטית.</>
+                        : <>מועד הביטול: {formatDeadline(s.cancel_deadline)}. הביטול האוטומטי כבוי.</>}
+                    {(auto || kept) && (
+                      <button type="button" className="alert-link" disabled={keepBusy === s.session_id} onClick={() => toggleKeep(s.session_id, !kept)}>
+                        {kept ? "להחזיר ביטול אוטומטי" : "לא לבטל"}
+                        <span className="visually-hidden"> את {s.title}, {formatShortWhen(s.starts_at)}</span>
+                      </button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
             {d.pending.length > 0 && (
               <li className="alert-item alert-item--info">
                 <span>

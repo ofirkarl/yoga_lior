@@ -830,3 +830,8 @@ strong, b { font-weight: 700; }
 .tabbar button[aria-current="page"] { color: var(--strap-deep); font-weight: 700; }
 .tab-count { background: var(--cork); color: var(--ink); border-radius: 6px; }
 .day-chip.is-current { background: var(--strap); color: #fff; }
+.alert-link {
+  display: block; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: var(--t-sec); font-weight: 500; color: var(--strap-deep); text-decoration: underline; text-underline-offset: 3px;
+}
+.alert-link:disabled { color: var(--muted); cursor: default; }
