@@ -975,3 +975,11 @@ strong, b { font-weight: 700; }
 .notify-group legend { font-weight: 500; margin-bottom: 8px; padding: 0; }
 .notify-group + .notify-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
 .notify-group input[type="checkbox"] { accent-color: var(--strap); }
+
+/* הכנה בכניסה: מסך הבית והתראות */
+.setup-steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.setup-steps > li { background: var(--surface); border-radius: 10px; padding: 14px 16px; border-bottom: 4px solid var(--floor); }
+.setup-steps > li.is-done { background: color-mix(in srgb, var(--strap) 8%, var(--surface)); }
+.setup-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.setup-num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--cork); color: var(--ink); font-size: .8125rem; font-weight: 700; }
+.setup-steps .install-steps { margin: 4px 0 0; }

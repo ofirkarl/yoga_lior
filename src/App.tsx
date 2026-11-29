@@ -14,6 +14,7 @@ import { MyClasses } from "./screens/MyClasses";
 import { MyCard } from "./screens/MyCard";
 import { ControlRoom, type AdminTab } from "./admin/ControlRoom";
 import { useNavTab } from "./lib/backNav";
+import { FirstSetup } from "./components/FirstSetup";
 import { Shop } from "./admin/Shop";
 import { Members } from "./admin/Members";
 import { Classes } from "./admin/Classes";
@@ -131,6 +132,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
       {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={() => { sessionStorage.setItem("scroll-to", "shop"); setTab("card"); }} />}
       {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} />}
       {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} />}
+      <FirstSetup />
       <nav className="tabbar" aria-label="ניווט ראשי">
         <ul>
           {TABS.map(({ id, label, Icon }) => (

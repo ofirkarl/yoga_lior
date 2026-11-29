@@ -83,7 +83,7 @@ export function InstallSteps() {
   );
 }
 
-function useInstallPrompt(): boolean {
+export function useInstallPrompt(): boolean {
   const [can, setCan] = useState(canPromptInstall);
   useEffect(() => onInstallPromptChange(() => setCan(canPromptInstall())), []);
   return can;
