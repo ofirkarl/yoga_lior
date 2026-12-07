@@ -14,11 +14,13 @@ export function SystemStatus() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [backup, push, phone, balances] = await Promise.all([
+      const [backup, push, phone, balances, pay, lastPaid] = await Promise.all([
         api.backupStatus().catch(() => null),
         getPushState().catch(() => "unsupported" as const),
         api.getContactPhone().catch(() => null),
         api.listBalances().catch(() => null),
+        api.getOnlinePayments().catch(() => null),
+        api.lastOnlinePayment().catch(() => null),
       ]);
       if (!alive) return;
       const claimed = balances?.filter((b) => b.claimed_by).length ?? 0;
@@ -39,8 +41,10 @@ export function SystemStatus() {
         },
         {
           name: "וואטסאפ לתיאום תשלומים",
-          detail: phone ? `מוגדר: ${phone}.` : "לא הוגדר מספר. מזינים אותו בלשונית שיעורים, תחת הגדרות.",
-          mark: phone ? "done" : "todo",
+          detail: phone ? `מוגדר: ${phone}.${pay?.on ? " משמש רק כשהתשלום באפליקציה כבוי." : ""}`
+            : pay?.on ? "לא נדרש כל עוד התשלום באפליקציה פועל."
+            : "לא הוגדר מספר. מזינים אותו בלשונית שיעורים, תחת הגדרות.",
+          mark: phone || pay?.on ? "done" : "todo",
         },
         {
           name: "יתרות מ-Arbox",
@@ -51,9 +55,11 @@ export function SystemStatus() {
           mark: balances && balances.length > 0 ? (claimed === balances.length ? "done" : "wait") : "todo",
         },
         {
-          name: "תשלום באשראי (Grow)",
-          detail: "ממתין לחיבור. עד אז הזמנות מאושרות ידנית, והכרטיסייה נפתחת באישור.",
-          mark: "wait",
+          name: "תשלום באפליקציה (מורנינג)",
+          detail: pay === null ? "לא ניתן לקרוא כרגע."
+            : pay.on ? `פועל. מתאמנים משלמים באשראי, והכרטיסייה נפתחת לבד.${lastPaid ? ` התשלום האחרון התקבל ${timeAgo(lastPaid)}.` : ""}`
+            : "כבוי. הזמנות מתואמות בוואטסאפ ומאושרות ידנית. ההפעלה בלשונית שיעורים, תחת הגדרות.",
+          mark: pay?.on ? "done" : "todo",
         },
         {
           name: "אבטחה ופרטיות",

@@ -166,6 +166,13 @@ export const api = {
     return row?.status ?? null;
   },
 
+  /** התשלום האחרון שהתקבל באפליקציה (מורנינג), לכרטיס "מצב המערכת" */
+  async lastOnlinePayment(): Promise<string | null> {
+    const row = must(await supabase.from("orders").select("paid_at").eq("status", "paid").not("provider_ref", "is", null)
+      .order("paid_at", { ascending: false }).limit(1).maybeSingle()) as { paid_at: string | null } | null;
+    return row?.paid_at ?? null;
+  },
+
   async getOnlinePayments(): Promise<OnlinePayments> {
     const r = must(await supabase.from("settings").select("online_payments, morning_doc_type").single()) as { online_payments: boolean; morning_doc_type: number };
     return { on: r.online_payments, docType: r.morning_doc_type === 400 ? 400 : 320 };
@@ -237,7 +244,7 @@ export const api = {
     return must(
       await supabase
         .from("entitlements")
-        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status")
+        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status, created_at")
         .order("valid_until", { ascending: false }),
     ) as Entitlement[];
   },

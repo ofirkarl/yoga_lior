@@ -187,6 +187,7 @@ export const api = {
   async deleteMember() { return "deleted" as const; },
   async setArchived() {},
   async resetEntitlement() { await wait(); },
+  async lastOnlinePayment() { return scenario === "pay" ? new Date(Date.now() - 3 * 3_600_000).toISOString() : null; },
   async getOnlinePayments() { return { on: scenario === "pay", docType: 320 as const }; },
   async setOnlinePayments() {},
   async startCheckout() { await wait(); return location.pathname + "?tab=card&paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#pay"; },
@@ -194,7 +195,12 @@ export const api = {
   async getMemberReceipts() { await wait(); return mockOrders.filter((o) => o.status === "paid").map((o) => ({ ...o, has_receipt: true })); },
   async getReceiptLink() { await wait(); return "https://example.com/receipt.pdf"; },
   async sendReceipt(_id: string, email?: string) { await wait(); return email || "dana@example.com"; },
-  async getOrderStatus() { await wait(); return "paid" as const; },
+  async getOrderStatus() {
+    await wait();
+    if (!ents.some((e) => e.id === "e-new")) ents.push({ id: "e-new", title: "כרטיסייה מיוחדת", mode: "studio", entries_total: 10, entries_left: 10,
+      valid_from: new Date().toISOString().slice(0, 10), valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active", created_at: new Date().toISOString() });
+    return "paid" as const;
+  },
   async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
   async setClassRules() {},
   async getKeepOpen() { return [] as string[]; },

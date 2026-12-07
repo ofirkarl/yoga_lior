@@ -82,29 +82,54 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     }
   }, [shop]);
 
+  // בודקים כל 3 שניות בדקה וחצי הראשונות, ואחר כך כל 10 שניות עד 10 דקות.
+  // חזרה לאפליקציה (למשל מדפדפן אחר אחרי התשלום) בודקת מיד.
   useEffect(() => {
     if (!returned?.ok) return;
     let stop = false;
+    let timer: number | undefined;
     const started = Date.now();
     const tick = async () => {
       if (stop) return;
+      window.clearTimeout(timer);
       const st = await api.getOrderStatus(returned.id).catch(() => null);
+      if (stop) return;
       if (st === "paid") {
-        setPayState("paid");
+        stop = true;
         await load();
+        setPayState("paid");
         onChanged?.();
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (Date.now() - started > 90_000) { setPayState("slow"); return; }
-      window.setTimeout(tick, 3000);
+      const elapsed = Date.now() - started;
+      if (elapsed > 90_000) setPayState("slow");
+      if (elapsed > 600_000) return;
+      timer = window.setTimeout(tick, elapsed > 90_000 ? 10_000 : 3000);
     };
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
     tick();
-    return () => { stop = true; };
+    return () => { stop = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
 
+  // הזמנה שממתינה לתשלום: כשחוזרים לאפליקציה טוענים מחדש, כדי שכרטיסייה ששולמה תופיע בלי רענון
+  const hasPending = orders.some((o) => o.status === "pending");
+  useEffect(() => {
+    if (!hasPending) return;
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [hasPending, load]);
+
   const today = dayKey(new Date().toISOString());
-  const active = (ents ?? []).filter((e) => e.status === "active" && e.valid_until >= today);
+  const activeRaw = (ents ?? []).filter((e) => e.status === "active" && e.valid_until >= today);
+  // אחרי תשלום: הכרטיסייה החדשה ביותר עולה ראשונה ומסומנת, כדי שלא תתחבא מתחת לכרטיסייה קודמת
+  const fresh = payState === "paid"
+    ? activeRaw.reduce<Entitlement | null>((a, e) => (!a || (e.created_at ?? "") > (a.created_at ?? "") ? e : a), null)
+    : null;
+  const active = fresh ? [fresh, ...activeRaw.filter((e) => e !== fresh)] : activeRaw;
   const past = (ents ?? []).filter((e) => !active.includes(e));
   const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
 
@@ -205,6 +230,16 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
+      {payState === "waiting" && <p className="notice notice--info" role="status">התשלום עבר. מחכים לאישור, זה לוקח כמה שניות…</p>}
+      {payState === "paid" && (
+        <p className="notice notice--ok" role="status">
+          התשלום התקבל{fresh ? <>, ו<strong>{fresh.title}</strong> פתוחה</> : " והכרטיסייה פתוחה"}.
+          {profile.email ? " קבלה נשלחה גם למייל." : " הקבלה זמינה למטה, תחת \"היסטוריה\"."}
+        </p>
+      )}
+      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם התשלום ירד, הכרטיסייה תיפתח לבד בדקות הקרובות.</p>}
+      {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. אפשר לנסות שוב.</p>}
+
       {ents === null ? (
         <Loading />
       ) : active.length === 0 ? (
@@ -213,13 +248,9 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           <p className="quiet" style={{ margin: 0 }}>כדי להירשם לשיעורים צריך כרטיסייה או שיעור בודד. אפשר לבחור למטה.</p>
         </section>
       ) : (
-        active.map((e) => <Ticket key={e.id} e={e} today={today} />)
+        active.map((e) => <Ticket key={e.id} e={e} today={today} isNew={e === fresh} />)
       )}
 
-      {payState === "waiting" && <p className="notice notice--info" role="status">התשלום עבר. מחכים לאישור, זה לוקח כמה שניות…</p>}
-      {payState === "paid" && <p className="notice notice--ok" role="status">התשלום התקבל והכרטיסייה פתוחה. קבלה נשלחה גם למייל.</p>}
-      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם התשלום ירד, הכרטיסייה תיפתח לבד בדקות הקרובות.</p>}
-      {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. אפשר לנסות שוב.</p>}
 
       {pending.map((o) => (
         <section key={o.id} className="card order-pending" aria-label={`הזמנה ממתינה: ${o.title}`}>
@@ -375,7 +406,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
 }
 
 /** הכרטיסייה עצמה: עיגול לכל כניסה, מלא = עוד זמין */
-function Ticket({ e, today }: { e: Entitlement; today: string }) {
+function Ticket({ e, today, isNew }: { e: Entitlement; today: string; isNew?: boolean }) {
   const daysLeft = Math.round((new Date(`${e.valid_until}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
   const unlimited = e.entries_left === null;
   const left = e.entries_left ?? 0;
@@ -383,7 +414,8 @@ function Ticket({ e, today }: { e: Entitlement; today: string }) {
   const soon = daysLeft <= 7;
 
   return (
-    <section className="card ticket" aria-labelledby={`e-${e.id}`}>
+    <section className={`card ticket${isNew ? " ticket--new" : ""}`} aria-labelledby={`e-${e.id}`}>
+      {isNew && <span className="tag">חדשה</span>}
       <h2 id={`e-${e.id}`} className="ticket-title">{e.title}</h2>
       {unlimited ? (
         <p className="ticket-count"><strong>∞</strong> ללא הגבלת כניסות</p>

@@ -46,6 +46,7 @@ export interface Entitlement {
   valid_from: string;
   valid_until: string;
   status: "active" | "used_up" | "expired" | "cancelled";
+  created_at?: string;
 }
 
 export interface ShopProduct {
