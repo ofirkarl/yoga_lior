@@ -71,3 +71,20 @@ export function greetingText(name?: string | null): string {
   const first = (name ?? "").trim().split(/\s+/)[0];
   return first ? `${g}, ${first}` : g;
 }
+
+/** קישור לוואטסאפ ממספר ישראלי (050… או ‎+972…) */
+export function whatsappUrl(phone: string, text?: string): string {
+  const intl = phone.replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^0/, "972");
+  return `https://wa.me/${intl}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+/** גיל בשנים שלמות מתאריך לידה (YYYY-MM-DD), או null אם התאריך לא תקין */
+export function ageFrom(birth: string | null | undefined, now = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth ?? "");
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const today = dayKey(now.toISOString()).split("-").map(Number);
+  let age = today[0] - y;
+  if (today[1] < mo || (today[1] === mo && today[2] < d)) age--;
+  return age >= 0 && age < 120 ? age : null;
+}

@@ -1014,3 +1014,40 @@ strong, b { font-weight: 700; }
 
 /* כרטיסייה שנפתחה עכשיו, אחרי תשלום */
 .ticket--new { box-shadow: 0 0 0 2px var(--primary); }
+
+/* חיפוש עם כפתור ניקוי */
+.search-box { position: relative; }
+.search-box .input { padding-inline-end: 52px; }
+.search-box input[type="search"]::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.search-clear:hover { color: var(--ink); }
+
+/* כרטיס לקוח: פרטי קשר בראש */
+.sheet-title-note { font-size: var(--t-meta); font-weight: 400; color: var(--muted); }
+.member-head { display: grid; gap: 4px; }
+.member-head p { margin: 0; }
+.member-age { color: var(--muted); }
+.member-contact { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.member-contact a:not(.wa-btn) { font-size: 1.05rem; }
+.wa-btn {
+  width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%;
+  background: #e7f5ec; color: #1a7f45;
+}
+
+/* מסך שיעורים: קפיצה לתאריך */
+.date-jump { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 16px; }
+.date-jump .field { flex: 1; margin: 0; }
+
+/* בחירת סוג שיעור */
+.kind-pick { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.kind-pick legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
+.kind-option {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 16px;
+  background: var(--floor); cursor: pointer; min-height: 44px;
+}
+.kind-option input { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
+.kind-option.is-on { box-shadow: 0 0 0 2px var(--primary); background: var(--surface); }

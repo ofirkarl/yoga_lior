@@ -19,6 +19,7 @@ type Detail = "week" | "revenue" | "expiring";
 export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => void }) {
   const [d, setD] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedShown, setFeedShown] = useState(10);
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const [auto, setAuto] = useState(true);
   const [keepBusy, setKeepBusy] = useState<string | null>(null);
@@ -168,12 +169,19 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
       <PendingOrders onChanged={load} />
 
       {/* פעילות */}
-      <Collapse id="cr-act" title="פעילות אחרונה">
+      <Collapse id="cr-act" title="פעילות אחרונה" meta={d.activity.length ? `${d.activity.length} אחרונות` : undefined}>
         <div className="card">
           {d.activity.length === 0 ? (
             <p className="empty">עוד אין פעילות.</p>
           ) : (
-            <ul className="feed">{d.activity.map((a, i) => <FeedItem key={i} a={a} />)}</ul>
+            <>
+              <ul className="feed">{d.activity.slice(0, feedShown).map((a, i) => <FeedItem key={i} a={a} />)}</ul>
+              {d.activity.length > feedShown && (
+                <button type="button" className="btn btn--ghost btn--block" onClick={() => setFeedShown((n) => n + 10)}>
+                  עוד {Math.min(10, d.activity.length - feedShown)}
+                </button>
+              )}
+            </>
           )}
         </div>
       </Collapse>

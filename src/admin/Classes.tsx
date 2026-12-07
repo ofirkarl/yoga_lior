@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
+import { dayKey, formatDate, formatDay, formatDeadline, formatTime } from "../lib/format";
 import type { AdminSession } from "../lib/types";
 import { Collapse, Field, GearIcon, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { WaitlistSettings } from "./WaitlistSettings";
@@ -23,18 +23,21 @@ export function Classes() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ s: AdminSession | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const today = dayKey(new Date().toISOString());
+  // התצוגה מתחילה מהיום. אפשר לבחור תאריך אחר, גם אחורה, ומשם מוצגים 5 שבועות.
+  const [fromDay, setFromDay] = useState(today);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const from = new Date(Date.now() - 2 * 86_400_000);
-      const to = new Date(Date.now() + 35 * 86_400_000);
+      const from = new Date(`${fromDay}T00:00:00`);
+      const to = new Date(from.getTime() + 35 * 86_400_000);
       setSessions(await api.getAdminSessions(from, to));
     } catch (e) {
       setError(errorMessage(e));
       setSessions([]);
     }
-  }, []);
+  }, [fromDay]);
   useEffect(() => { load(); }, [load]);
 
   const upcoming = useMemo(
@@ -100,13 +103,25 @@ export function Classes() {
       <header className="hello">
         <div>
           <h1>שיעורים</h1>
-          <p className="hello-date" style={{ margin: "4px 0 0" }}>יומיים אחורה וחודש קדימה</p>
+          <p className="hello-date" style={{ margin: "4px 0 0" }}>{fromDay === today ? "מהיום ולחודש קדימה" : `מ-${formatDate(fromDay)} ולחמישה שבועות`}</p>
         </div>
         <button type="button" className="settings-btn" onClick={() => setSettingsOpen(true)}>
           <GearIcon />
           הגדרות
         </button>
       </header>
+
+      <div className="date-jump">
+        <Field label="מתאריך">
+          {({ id }) => (
+            <input id={id} className="input input--ltr" type="date" value={fromDay}
+              onChange={(e) => { if (e.target.value) { setSessions(null); setFromDay(e.target.value); } }} />
+          )}
+        </Field>
+        {fromDay !== today && (
+          <button type="button" className="btn btn--ghost" onClick={() => { setSessions(null); setFromDay(today); }}>חזרה להיום</button>
+        )}
+      </div>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -160,7 +175,7 @@ export function Classes() {
                     ))}
                   </ul>
                 )}
-                {!cancelled && live.length === 0 && wait.length === 0 && <p className="row-sub">אין עדיין הרשמות.</p>}
+                {!cancelled && live.length === 0 && wait.length === 0 && <p className="row-sub">{past ? "לא היו נרשמים." : "אין עדיין הרשמות."}</p>}
 
                 {!cancelled && !past && (
                   <div className="btn-row">
@@ -194,7 +209,7 @@ export function Classes() {
       </Sheet>
       <SubPage open={settingsOpen} title="הגדרות שיעורים" onClose={() => setSettingsOpen(false)}>
         <div className="btn-row" style={{ marginTop: 0 }}>
-          <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור חד-פעמי או סדנה</button>
+          <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור נוסף או סדנה</button>
           <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
         </div>
         <p className="row-sub" style={{ margin: "8px 4px 0" }}>שיעורים קבועים נפתחים לבד כל לילה, לחודש קדימה.</p>

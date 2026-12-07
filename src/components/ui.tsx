@@ -60,7 +60,7 @@ export function PasswordInput(props: {
 }
 
 /* ---------- חלון תחתון נגיש (dialog מקורי: מלכודת פוקוס ו-Esc מובנים) ---------- */
-export function Sheet(props: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet(props: { open: boolean; onClose: () => void; title: string; titleNote?: string | null; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const returnFocus = useRef<Element | null>(null);
@@ -92,7 +92,7 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
     >
       <div className="sheet-body">
         <div className="sheet-head">
-          <h2 id={titleId}>{props.title}</h2>
+          <h2 id={titleId}>{props.title}{props.titleNote && <span className="sheet-title-note"> {props.titleNote}</span>}</h2>
           <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>

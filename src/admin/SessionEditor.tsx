@@ -7,6 +7,11 @@ import { Field, NumberSelect, range, Sheet, STUDIO_MAX, useAsk, useToast } from 
 
 const DURATIONS = [45, 60, 75, 90, 120, 150, 180, 240];
 
+const KINDS: { value: Draft["kind"]; label: string; hint: string }[] = [
+  { value: "regular", label: "שיעור נוסף, מהכרטיסייה", hint: "שיעור רגיל במועד אחד. נרשמים עם כניסה מהכרטיסייה. לא נוסף למערכת הקבועה." },
+  { value: "workshop", label: "סדנה, בתשלום נפרד", hint: "נרשמים רק עם כרטיס לסדנה, שקונים בחנות. הכרטיסייה הרגילה לא מתאימה." },
+];
+
 interface Draft {
   title: string;
   kind: "regular" | "workshop";
@@ -102,19 +107,23 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
   }
 
   return (
-    <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור חד-פעמי או סדנה"}>
+    <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור נוסף או סדנה"}>
       <form className="stack" onSubmit={save}>
         {session?.template_id && (
           <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בהגדרות.</p>
         )}
-        <Field label="סוג">
-          {({ id }) => (
-            <select id={id} className="select" value={d.kind} onChange={(e) => set({ kind: e.target.value as Draft["kind"] })}>
-              <option value="regular">שיעור</option>
-              <option value="workshop">סדנה או שיעור מיוחד</option>
-            </select>
-          )}
-        </Field>
+        <fieldset className="kind-pick">
+          <legend>סוג</legend>
+          {KINDS.map((k) => (
+            <label key={k.value} className={`kind-option${d.kind === k.value ? " is-on" : ""}`}>
+              <input type="radio" name="session-kind" value={k.value} checked={d.kind === k.value} onChange={() => set({ kind: k.value })} />
+              <span>
+                <strong>{k.label}</strong>
+                <span className="row-sub" style={{ display: "block" }}>{k.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <Field label="שם">
           {({ id }) => <input id={id} className="input" value={d.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} required />}
         </Field>

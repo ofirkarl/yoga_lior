@@ -24,10 +24,10 @@ function minutesText(m: number): string {
 
 /** הגדרות רשימת ההמתנה: כמה זמן מקום שמור, ומתי עוברים להודעה לכולן */
 const NOTIFY_KEYS: { key: string; who: "admin" | "member"; label: string; hint?: string }[] = [
-  { key: "signup", who: "admin", label: "בקשת הצטרפות חדשה" },
-  { key: "order", who: "admin", label: "הזמנה חדשה שממתינה לתשלום" },
-  { key: "paid", who: "admin", label: "תשלום התקבל באפליקציה" },
-  { key: "auto_cancel", who: "admin", label: "שיעור בוטל אוטומטית" },
+  { key: "signup", who: "admin", label: "בקשת הצטרפות חדשה", hint: "מישהו נרשם עם Google ומחכה לאישור שלך בלשונית מתאמנים. עד האישור הוא לא יכול להירשם לשיעורים." },
+  { key: "order", who: "admin", label: "הזמנה חדשה שממתינה לתשלום", hint: "מתאמן בחר מוצר בחנות ועוד לא שילם. שימושי בעיקר כשהתשלום באפליקציה כבוי ומתאמים תשלום בוואטסאפ." },
+  { key: "paid", who: "admin", label: "תשלום התקבל באפליקציה", hint: "מתאמן שילם בדף של מורנינג והכרטיסייה נפתחה לו לבד. אין צורך לעשות כלום." },
+  { key: "auto_cancel", who: "admin", label: "שיעור בוטל אוטומטית", hint: "לפי ההגדרה ב\"קיום שיעור\"." },
   { key: "waitlist", who: "member", label: "התפנה מקום מרשימת ההמתנה", hint: "בלי ההתראה, מתאמנת תראה את המקום רק כשתפתח את האפליקציה." },
   { key: "cancelled", who: "member", label: "שיעור שהיא רשומה אליו בוטל" },
   { key: "moved", who: "member", label: "שינוי מועד לשיעור שהיא רשומה אליו" },
@@ -136,7 +136,10 @@ export function WaitlistSettings() {
       </Collapse>
       <Collapse id="set-notify" variant="group" title="התראות לטלפון" meta={`${NOTIFY_KEYS.filter(({ key }) => savedNotify[key] !== false).length} מתוך ${NOTIFY_KEYS.length} פעילות`}>
         <div className="stack">
-          <p className="row-sub" style={{ margin: 0 }}>אילו התראות יוצאות. ההתראה מגיעה רק למי שהפעילה התראות בטלפון.</p>
+          <p style={{ margin: 0 }}>
+            אלה התראות של האפליקציה שקופצות בטלפון (כמו הודעה מוואטסאפ), לא SMS ולא מייל. הן מגיעות רק למי שהוסיף את
+            האפליקציה למסך הבית ואישר התראות. אצלך: בחדר הבקרה, בכרטיס "התראות לטלפון". כאן בוחרים אילו סוגים יוצאים.
+          </p>
           {(["admin", "member"] as const).map((who) => (
             <fieldset key={who} className="notify-group">
               <legend>{who === "admin" ? "לליאור" : "למתאמנות"}</legend>
@@ -248,7 +251,9 @@ export function WaitlistSettings() {
       </Collapse>
       <Collapse id="set-contact" variant="group" title="יצירת קשר">
       <div className="stack">
-        <Field label="טלפון לוואטסאפ על תשלומים" hint="מתאמנים שמזמינים כרטיסייה יוכלו לשלוח הודעה למספר הזה כדי לתאם תשלום. אפשר להשאיר ריק." error={phoneOk ? undefined : "מספר טלפון לא תקין"}>
+        <Field label="טלפון לוואטסאפ על תשלומים" hint={savedPay?.on
+          ? "משמש רק כשהתשלום באפליקציה כבוי: אז מתאמן שמזמין כרטיסייה מקבל כפתור \"תיאום תשלום בוואטסאפ\" למספר הזה. כרגע התשלום באפליקציה פועל, ולכן מתאמנים לא רואים אותו."
+          : "מתאמן שמזמין כרטיסייה מקבל כפתור \"תיאום תשלום בוואטסאפ\" שפותח הודעה מוכנה למספר הזה. אפשר להשאיר ריק."} error={phoneOk ? undefined : "מספר טלפון לא תקין"}>
           {({ id, describedBy }) => (
             <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby={describedBy} aria-invalid={!phoneOk} />
           )}

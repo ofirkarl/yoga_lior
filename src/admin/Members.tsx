@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDate, formatMoney, METHOD_LABEL } from "../lib/format";
+import { ageFrom, dayKey, formatDate, formatMoney, METHOD_LABEL, whatsappUrl } from "../lib/format";
 import type { Entitlement, HealthAnswers, HealthRecord, Member, Order, PaymentMethod, Product } from "../lib/types";
 import { answerText, fromStored, HEALTH_QUESTIONS, validateHealth, type HealthErrors } from "../lib/health";
 import { HealthFields } from "../components/HealthFields";
@@ -89,7 +89,17 @@ export function Members() {
 
       <div className="search">
         <Field label="חיפוש לפי שם, טלפון או אימייל">
-          {({ id }) => <input id={id} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} />}
+          {({ id }) => (
+            <div className="search-box">
+              <input id={id} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+              {q && (
+                <button type="button" className="search-clear" aria-label="ניקוי החיפוש" title="ניקוי החיפוש"
+                  onClick={() => { setQ(""); document.getElementById(id)?.focus(); }}>
+                  <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+              )}
+            </div>
+          )}
         </Field>
       </div>
 
@@ -182,7 +192,7 @@ export function Members() {
         </>
       )}
 
-      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "מתאמן"}>
+      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "מתאמן"} titleNote={open?.full_name && open.username ? open.username : null}>
         {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)} />}
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setOpenId(null)}>סגירה</button>
       </Sheet>
@@ -217,6 +227,8 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   const [receipts, setReceipts] = useState<Order[]>([]);
   const [receiptFor, setReceiptFor] = useState<Order | null>(null);
   const [receiptEmail, setReceiptEmail] = useState("");
+
+  const age = ageFrom(health?.answers.birth_date);
 
   useEffect(() => {
     api.getHealthDeclaration(m.id).then(setHealth).catch(() => setHealth(null));
@@ -304,10 +316,19 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 
   return (
     <div className="stack">
-      <p className="row-sub">
-        {[m.phone && <a key="t" href={`tel:${m.phone}`}>{m.phone}</a>, m.email, m.username && `שם משתמש: ${m.username}`]
-          .filter(Boolean).map((x, i) => <span key={i}>{i > 0 && " · "}{x}</span>)}
-      </p>
+      <div className="member-head">
+        {age !== null && <p className="member-age">גיל {age}</p>}
+        {m.phone && (
+          <p className="member-contact">
+            <a href={`tel:${m.phone}`} className="input--ltr">{m.phone}</a>
+            <a className="wa-btn" href={whatsappUrl(m.phone)} target="_blank" rel="noopener noreferrer" aria-label={`וואטסאפ ל${m.full_name || "מתאמן"}`} title="וואטסאפ">
+              <WhatsappIcon />
+            </a>
+          </p>
+        )}
+        {m.email && <p className="member-contact"><a href={`mailto:${m.email}`} className="input--ltr">{m.email}</a></p>}
+        {!m.phone && !m.email && <p className="row-sub">אין טלפון או אימייל.</p>}
+      </div>
 
       <section aria-labelledby="cards-h">
         <h3 id="cards-h">כרטיסיות</h3>
@@ -605,3 +626,11 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
 }
 
 const c_title = (e: Entitlement) => `${e.title}, ${e.entries_left} כניסות נשארו`;
+
+function WhatsappIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
+    </svg>
+  );
+}
