@@ -1068,3 +1068,14 @@ strong, b { font-weight: 700; }
 
 /* אימייל לקבלות בכרטיס לקוח */
 .email-edit { display: grid; gap: 8px; margin-top: 4px; }
+
+/* כרטיסייה בכרטיס לקוח ובחלון החידוש: סוג, כניסות ותוקף בשורות נפרדות */
+.card-kind { margin: 0 0 8px; font-weight: 600; font-size: 1.05rem; }
+.card-facts { margin: 0; display: grid; gap: 4px; }
+.card-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card-facts dt { color: var(--muted); font-size: var(--t-sec); }
+.card-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.card-left { font-size: 1.35rem; }
+.renew-card { padding: 12px 16px; border-radius: 16px; background: var(--floor); }
+.renew-card .card-kind { margin: 0; }
+.renew-used { margin: 2px 0 0; color: var(--muted); font-size: var(--t-sec); }

@@ -428,8 +428,17 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
         {cards.length === 0 && <p className="row-sub">אין כרטיסייה בתוקף.</p>}
         {cards.map((c) => (
           <div key={c.id} className="card" style={{ marginBottom: ".5rem" }}>
-            <strong>{c.title}</strong>
-            <p className="row-sub">{c.entries_left === null ? "ללא הגבלה" : `${c.entries_left} מתוך ${c.entries_total} כניסות`} · עד {formatDate(c.valid_until)}</p>
+            <p className="card-kind">{c.title}</p>
+            <dl className="card-facts">
+              <div>
+                <dt>נשארו</dt>
+                <dd>{c.entries_left === null ? "ללא הגבלה" : <><strong className="card-left">{c.entries_left}</strong> מתוך {c.entries_total} כניסות</>}</dd>
+              </div>
+              <div>
+                <dt>בתוקף עד</dt>
+                <dd>{formatDate(c.valid_until)}</dd>
+              </div>
+            </dl>
             {c.entries_left !== null && (
               <div className="btn-row">
                 <button type="button" className="btn btn--ghost" onClick={() => adjust(c, 1)}>הוספת כניסה</button>
