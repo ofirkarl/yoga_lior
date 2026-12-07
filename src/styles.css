@@ -1051,3 +1051,20 @@ strong, b { font-weight: 700; }
 }
 .kind-option input { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
 .kind-option.is-on { box-shadow: 0 0 0 2px var(--primary); background: var(--surface); }
+
+/* כפתורי אייקון בראש מסך (לקוחות) */
+.head-actions { display: flex; gap: 8px; flex: none; }
+.icon-btn {
+  width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; border-radius: 50%;
+  background: var(--floor); color: var(--ink); cursor: pointer;
+}
+.icon-btn--primary { background: var(--primary); color: #fff; }
+.icon-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* סינון לקוחות לפי כרטיסייה */
+.segment--3 { grid-template-columns: repeat(3, 1fr); }
+.segment button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(46 38 32 / .12), inset 0 -2px 0 var(--floor); }
+.segment-num { font-size: var(--t-meta); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* אימייל לקבלות בכרטיס לקוח */
+.email-edit { display: grid; gap: 8px; margin-top: 4px; }

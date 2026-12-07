@@ -296,6 +296,8 @@ export const api = {
   async cancelSession() { await wait(); return 3; },
   async markAttendance() { await wait(); },
   async generateSessions() { await wait(); return 0; },
+  async setMemberEmail() { await wait(); },
+  async setMemberEmailByUsername() { await wait(); },
   async createUsernameUser(p: { username: string }) { await wait(); return { username: p.username, temp_password: "Kp7rQx9mTa3w" }; },
   async listBalances(): Promise<ImportedBalance[]> { await wait(); return balances.map((b) => ({ ...b })); },
   async importBalances(rows: { full_name: string; email: string | null; phone: string | null; entries_left: number; valid_until: string }[]) {
@@ -330,7 +332,7 @@ const card = (left: number, days: number): Entitlement => ({ id: `c${left}${days
 const members: Member[] = [
   mk("m7", "נועה פרץ", "pending"), mk("m8", "קרן אלון", "pending"),
   mk("m1", "דנה כהן", "active", [card(3, 5)]), mk("m2", "מיכל לוי", "active", [card(1, 30)]),
-  mk("m3", "רונית אברהם", "active", [card(7, 25)]), mk("m4", "שירה גולן", "active", []),
+  mk("m3", "רונית אברהם", "active", [card(7, 25)]), { ...mk("m4", "שירה גולן", "active", []), email: null, username: "shira.g" },
   { ...mk("m5", "יעל מזרחי", "active", []), archived_at: new Date(Date.now() - 40 * DAY).toISOString() },
 ];
 const balances: ImportedBalance[] = [

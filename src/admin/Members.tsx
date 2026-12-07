@@ -11,6 +11,24 @@ import { downloadCsv, membersCsv, Migration } from "./Migration";
 
 const today = () => dayKey(new Date().toISOString());
 const activeCards = (m: Member) => m.entitlements.filter((e) => e.status === "active" && e.valid_until >= today());
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+type CardFilter = "all" | "valid" | "none";
+const FILTERS: { id: CardFilter; label: string }[] = [
+  { id: "all", label: "כולם" },
+  { id: "valid", label: "בתוקף" },
+  { id: "none", label: "לא בתוקף" },
+];
+
+/** חדר הבקרה פותח את הלשונית עם סינון מוכן (לחיצה על "כרטיסיות בתוקף") */
+export function openMembersWith(filter: CardFilter) {
+  sessionStorage.setItem("members-filter", filter);
+}
+function initialFilter(): CardFilter {
+  const v = sessionStorage.getItem("members-filter");
+  sessionStorage.removeItem("members-filter");
+  return v === "valid" || v === "none" ? v : "all";
+}
 
 export function Members() {
   const toast = useToast();
@@ -21,6 +39,8 @@ export function Members() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [migrating, setMigrating] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [filter, setFilter] = useState<CardFilter>(initialFilter);
 
   const load = useCallback(async () => {
     setError(null);
@@ -41,7 +61,11 @@ export function Members() {
     return s ? list.filter((m) => [m.full_name, m.phone, m.email, m.username].some((v) => v?.toLowerCase().includes(s))) : list;
   }, [members, q]);
   const pending = filtered.filter((m) => m.status === "pending");
-  const active = filtered.filter((m) => m.status === "active" && !m.archived_at);
+  const activeAll = filtered.filter((m) => m.status === "active" && !m.archived_at);
+  const active = filter === "all" ? activeAll
+    : activeAll.filter((m) => (activeCards(m).length > 0) === (filter === "valid"));
+  const allActive = (members ?? []).filter((m) => m.status === "active" && !m.archived_at);
+  const withCard = allActive.filter((m) => activeCards(m).length > 0).length;
   const archived = filtered.filter((m) => m.status === "active" && m.archived_at);
   const blocked = filtered.filter((m) => m.status === "blocked");
   const open = members?.find((m) => m.id === openId) ?? null;
@@ -82,10 +106,22 @@ export function Members() {
 
   return (
     <main id="main" className="page">
-      <div className="page-header">
-        <h1>מתאמנים</h1>
-        <p>{members ? `${active.length} פעילים${pending.length ? `, ${pending.length} ממתינים לאישור` : ""}${archived.length ? `, ${archived.length} בארכיון` : ""}` : " "}</p>
-      </div>
+      <header className="hello">
+        <div>
+          <h1>לקוחות</h1>
+          <p className="hello-date" style={{ margin: "4px 0 0" }}>
+            {members ? `${allActive.length} לקוחות, ${withCard} עם כרטיסייה בתוקף${pending.length ? ` · ${pending.length} ממתינים לאישור` : ""}` : "\u00a0"}
+          </p>
+        </div>
+        <div className="head-actions">
+          <button type="button" className="icon-btn icon-btn--primary" onClick={() => setCreating(true)} aria-label="חשבון חדש" title="חשבון חדש">
+            <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setMoreOpen(true)} aria-label="פעולות נוספות" title="פעולות נוספות">
+            <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.8" /><circle cx="10" cy="10" r="1.8" /><circle cx="16" cy="10" r="1.8" /></svg>
+          </button>
+        </div>
+      </header>
 
       <div className="search">
         <Field label="חיפוש לפי שם, טלפון או אימייל">
@@ -103,14 +139,6 @@ export function Members() {
         </Field>
       </div>
 
-      <div className="btn-row" style={{ marginTop: 0 }}>
-        <button type="button" className="btn btn--secondary" onClick={() => setCreating(true)}>חשבון חדש בלי Google</button>
-        <button type="button" className="btn btn--secondary" onClick={() => setMigrating(true)}>העברת יתרות מארבוקס</button>
-        <button type="button" className="btn btn--ghost" disabled={!members?.length}
-                onClick={() => downloadCsv(`yoga-lior-backup-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(members ?? []))}>
-          גיבוי לקובץ אקסל
-        </button>
-      </div>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -135,9 +163,17 @@ export function Members() {
           )}
 
           <section aria-labelledby="act">
-            <div className="section-title"><h2 id="act">פעילות</h2></div>
+            <h2 id="act" className="visually-hidden">רשימת הלקוחות</h2>
+            <div className="segment segment--3" role="group" aria-label="סינון לפי כרטיסייה">
+              {FILTERS.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                  <span className="segment-num">{f.id === "all" ? activeAll.length : f.id === "valid" ? activeAll.filter((m) => activeCards(m).length > 0).length : activeAll.filter((m) => activeCards(m).length === 0).length}</span>
+                </button>
+              ))}
+            </div>
             <div className="card">
-              {active.length === 0 ? <p className="empty">{q ? "לא נמצאו תוצאות." : "עוד אין מתאמנים פעילים."}</p> : (
+              {active.length === 0 ? <p className="empty">{q ? "לא נמצאו תוצאות." : filter === "valid" ? "אין לקוחות עם כרטיסייה בתוקף." : filter === "none" ? "לכל הלקוחות יש כרטיסייה בתוקף." : "עוד אין לקוחות."}</p> : (
                 <ul className="row-list">
                   {active.map((m) => {
                     const cards = activeCards(m);
@@ -146,7 +182,7 @@ export function Members() {
                         <button type="button" className="member-btn" onClick={() => setOpenId(m.id)}>
                           <span className="member-name">{m.full_name || m.username || "ללא שם"}</span>
                           <span className="row-sub">
-                            {cards.length === 0 ? "אין כרטיסייה" : cards.map((c) =>
+                            {cards.length === 0 ? lastCardText(m) : cards.map((c) =>
                               `${c.entries_left ?? "∞"} כניסות · עד ${formatDate(c.valid_until)}`).join(" | ")}
                           </span>
                         </button>
@@ -197,12 +233,23 @@ export function Members() {
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setOpenId(null)}>סגירה</button>
       </Sheet>
 
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="פעולות נוספות">
+        <div className="stack">
+          <button type="button" className="btn btn--secondary btn--block" disabled={!members?.length}
+            onClick={() => { downloadCsv(`yoga-lior-backup-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(members ?? [])); setMoreOpen(false); }}>
+            גיבוי לקובץ אקסל
+          </button>
+          <button type="button" className="btn btn--secondary btn--block" onClick={() => { setMoreOpen(false); setMigrating(true); }}>העברת יתרות מארבוקס</button>
+          <button type="button" className="btn btn--ghost btn--block" onClick={() => setMoreOpen(false)}>סגירה</button>
+        </div>
+      </Sheet>
+
       <Sheet open={migrating} onClose={() => setMigrating(false)} title="העברת יתרות מארבוקס">
         {migrating && <Migration members={members ?? []} onChanged={load} />}
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setMigrating(false)}>סגירה</button>
       </Sheet>
 
-      <Sheet open={creating} onClose={() => setCreating(false)} title="חשבון חדש בלי Google">
+      <Sheet open={creating} onClose={() => setCreating(false)} title="חשבון חדש">
         {creating && <CreateUser onDone={load} onClose={() => setCreating(false)} />}
       </Sheet>
     </main>
@@ -229,6 +276,25 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   const [receiptEmail, setReceiptEmail] = useState("");
 
   const age = ageFrom(health?.answers.birth_date);
+  const healthEmail = health?.answers.email && isEmail(health.answers.email) ? health.answers.email.trim() : null;
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailDraft, setEmailDraft] = useState("");
+
+  async function saveEmail(v: string) {
+    if (!isEmail(v)) return;
+    setBusy(true);
+    try {
+      await api.setMemberEmail(m.id, v.trim().toLowerCase());
+      toast("האימייל נשמר. מעכשיו קבלות יישלחו אליו.");
+      setEditingEmail(false);
+      setEmailDraft("");
+      await onChanged();
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     api.getHealthDeclaration(m.id).then(setHealth).catch(() => setHealth(null));
@@ -326,8 +392,33 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
             </a>
           </p>
         )}
-        {m.email && <p className="member-contact"><a href={`mailto:${m.email}`} className="input--ltr">{m.email}</a></p>}
-        {!m.phone && !m.email && <p className="row-sub">אין טלפון או אימייל.</p>}
+        {m.email && !editingEmail && (
+          <p className="member-contact">
+            <a href={`mailto:${m.email}`} className="input--ltr">{m.email}</a>
+            <button type="button" className="text-btn" onClick={() => { setEmailDraft(m.email ?? ""); setEditingEmail(true); }}>שינוי<span className="visually-hidden"> האימייל</span></button>
+          </p>
+        )}
+        {(!m.email || editingEmail) && (
+          <form className="email-edit" onSubmit={(e) => { e.preventDefault(); saveEmail(emailDraft); }} noValidate>
+            {!m.email && <p className="notice notice--info" style={{ margin: 0 }}>אין אימייל, ולכן קבלות לא נשלחות אוטומטית. הקבלה עדיין נוצרת במורנינג.</p>}
+            {!m.email && healthEmail && (
+              <p className="row-sub" style={{ margin: 0 }}>
+                בהצהרת הבריאות מופיע <span className="input--ltr">{healthEmail}</span>.{" "}
+                <button type="button" className="text-btn" onClick={() => saveEmail(healthEmail)} disabled={busy}>להשתמש בו לקבלות</button>
+              </p>
+            )}
+            <Field label="אימייל לקבלות" error={emailDraft.trim() && !isEmail(emailDraft) ? "כתובת אימייל לא תקינה" : undefined}>
+              {({ id, describedBy }) => (
+                <input id={id} className="input input--ltr" type="email" inputMode="email" autoCapitalize="off" value={emailDraft}
+                  aria-describedby={describedBy} onChange={(e) => setEmailDraft(e.target.value)} />
+              )}
+            </Field>
+            <div className="btn-row" style={{ marginTop: 0 }}>
+              <button type="submit" className="btn btn--primary" disabled={busy || !isEmail(emailDraft)}>שמירת האימייל</button>
+              {editingEmail && <button type="button" className="btn btn--ghost" onClick={() => setEditingEmail(false)}>ביטול</button>}
+            </div>
+          </form>
+        )}
       </div>
 
       <section aria-labelledby="cards-h">
@@ -568,6 +659,7 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ username: string; temp_password: string } | null>(null);
@@ -577,7 +669,9 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.createUsernameUser({ username, full_name: fullName, phone }));
+      const r = await api.createUsernameUser({ username, full_name: fullName, phone });
+      if (email.trim()) await api.setMemberEmailByUsername(r.username, email.trim().toLowerCase()).catch(() => {});
+      setResult(r);
       await onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -614,9 +708,16 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
       <Field label="טלפון (לא חובה)">
         {({ id }) => <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
       </Field>
+      <Field label="אימייל (מומלץ)" hint="לשם נשלחות הקבלות על תשלומים באפליקציה. בלי אימייל הקבלה נשמרת רק במורנינג."
+        error={email.trim() && !isEmail(email) ? "כתובת אימייל לא תקינה" : undefined}>
+        {({ id, describedBy }) => (
+          <input id={id} className="input input--ltr" type="email" inputMode="email" autoCapitalize="off" value={email}
+            aria-describedby={describedBy} onChange={(e) => setEmail(e.target.value)} />
+        )}
+      </Field>
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="btn-row">
-        <button type="submit" className="btn btn--primary" disabled={busy || !username.trim() || fullName.trim().length < 2}>
+        <button type="submit" className="btn btn--primary" disabled={busy || !username.trim() || fullName.trim().length < 2 || (!!email.trim() && !isEmail(email))}>
           {busy ? "רגע…" : "יצירת חשבון"}
         </button>
         <button type="button" className="btn btn--ghost" onClick={onClose}>ביטול</button>
@@ -633,4 +734,12 @@ function WhatsappIcon() {
       <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
     </svg>
   );
+}
+
+/** ללקוח בלי כרטיסייה בתוקף: מתי נגמרה האחרונה */
+function lastCardText(m: Member): string {
+  const last = [...m.entitlements].sort((a, b) => b.valid_until.localeCompare(a.valid_until))[0];
+  if (!last) return "עוד לא הייתה כרטיסייה";
+  if (last.status === "used_up") return `הכרטיסייה נוצלה (עד ${formatDate(last.valid_until)})`;
+  return `הכרטיסייה נגמרה ב-${formatDate(last.valid_until)}`;
 }

@@ -175,7 +175,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
 
 const ADMIN_TABS: { id: AdminTab; label: string; Icon: () => ReactElement }[] = [
   { id: "room", label: "חדר בקרה", Icon: GaugeIcon },
-  { id: "members", label: "מתאמנים", Icon: PeopleIcon },
+  { id: "members", label: "לקוחות", Icon: PeopleIcon },
   { id: "classes", label: "שיעורים", Icon: CalendarIcon },
   { id: "shop", label: "חנות", Icon: TicketIcon },
 ];

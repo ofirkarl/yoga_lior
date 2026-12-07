@@ -49,7 +49,7 @@ export function SystemStatus() {
         {
           name: "יתרות מ-Arbox",
           detail: balances === null ? "לא ניתן לקרוא כרגע."
-            : balances.length === 0 ? "עוד לא יובאו. הייבוא בלשונית מתאמנים."
+            : balances.length === 0 ? "עוד לא יובאו. הייבוא בלשונית לקוחות, בתפריט שלוש הנקודות."
             : claimed === balances.length ? `כל ${balances.length} היתרות שויכו לחשבונות.`
             : `${claimed} מתוך ${balances.length} יתרות שויכו. השאר ישויכו כשבעליהן ייכנסו לאפליקציה.`,
           mark: balances && balances.length > 0 ? (claimed === balances.length ? "done" : "wait") : "todo",

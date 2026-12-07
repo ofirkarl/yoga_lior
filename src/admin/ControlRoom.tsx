@@ -7,6 +7,7 @@ import {
 import type { ActivityItem, Dashboard, DashboardSession } from "../lib/types";
 import { Collapse, Loading, SubPage } from "../components/ui";
 import { PushCard } from "./PushCard";
+import { openMembersWith } from "./Members";
 import { PendingOrders } from "./PendingOrders";
 import { BackupCard } from "./BackupCard";
 import { SystemStatus } from "./SystemStatus";
@@ -110,12 +111,12 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
       <section aria-labelledby="kpis">
         <h2 id="kpis" className="visually-hidden">מספרים עיקריים</h2>
         <KpiGrid tiles={[
-          { id: "members", value: String(k.active_members), label: "מתאמנים פעילים", onClick: () => go("members") },
+          { id: "members", value: String(k.active_members), label: "לקוחות", onClick: () => { openMembersWith("all"); go("members"); } },
           { id: "pending", value: String(k.pending_members), label: "ממתינות לאישור", alert: k.pending_members > 0, onClick: () => go("members") },
           { id: "week", value: String(k.classes_week), label: "שיעורים בשבוע הקרוב", onClick: () => setDetail("week") },
           { id: "revenue", value: formatMoney(k.revenue_month), label: "הכנסות החודש", onClick: () => setDetail("revenue") },
           { id: "expiring", value: String(d.expiring.length), label: "כרטיסיות שעומדות להיגמר", alert: d.expiring.length > 0, onClick: () => setDetail("expiring") },
-          { id: "cards", value: String(k.active_cards), label: "כרטיסיות בתוקף", onClick: () => go("members") },
+          { id: "cards", value: String(k.active_cards), label: "כרטיסיות בתוקף", onClick: () => { openMembersWith("valid"); go("members"); } },
           { id: "visits", value: String(k.visits_month), label: "כניסות החודש", onClick: () => go("classes") },
         ]} />
       </section>

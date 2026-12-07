@@ -449,6 +449,15 @@ export const api = {
     return must(await supabase.rpc("admin_generate_sessions", { p_from: from, p_to: to })) as number;
   },
 
+  /** אימייל של לקוח, לשליחת קבלות ממורנינג. רק ליאור יכולה לשנות (טריגר protect_profile_fields). */
+  async setMemberEmail(userId: string, email: string | null): Promise<void> {
+    must(await supabase.from("profiles").update({ email }).eq("id", userId));
+  },
+
+  async setMemberEmailByUsername(username: string, email: string): Promise<void> {
+    must(await supabase.from("profiles").update({ email }).eq("username", username));
+  },
+
   async createUsernameUser(p: { username: string; full_name: string; phone: string }): Promise<{ username: string; temp_password: string }> {
     const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "create", ...p } });
     if (error) throw await functionError(error);
