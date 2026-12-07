@@ -60,6 +60,8 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     sessionStorage.removeItem("shop-mode");
     return m === "zoom" || m === "studio" ? m : null;
   });
+  // המסלול שבשבילו הגיעו לרכישה: גם ב"כל המוצרים" המוצרים שלו ראשונים
+  const [preferMode] = useState<AttendMode | null>(shopMode);
   // חזרה מדף התשלום: מחכים לאישור ממורנינג (בדרך כלל כמה שניות)
   const [returned] = useState(() => {
     const paid = takeReturnParam("paid");
@@ -232,7 +234,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           // מוצר רגיל במסלול שיש בו כרטיסייה פעילה מוצג דהוי; לחיצה מסבירה למה אי אפשר לקנות אותו עכשיו
           const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
           const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
-          const list = inMode;
+          const list = preferMode ? [...inMode].sort((a, b) => Number(b.mode === preferMode) - Number(a.mode === preferMode)) : inMode;
           const blockedBy = (p: ShopProduct) => (p.session_id ? null : running[p.mode]);
           return (
             <>
@@ -254,7 +256,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                       onClick={() => block
                         ? ask({
                             title: "כבר יש לך כרטיסייה פעילה",
-                            message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. אפשר יהיה לרכוש חדשה כשתישאר בה כניסה אחת, ואז נציע את זה גם בהרשמה לשיעור.`,
+                            message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. אי אפשר לרכוש כרטיסייה נוספת עד שהיא תסתיים.`,
                             confirm: "הבנתי", info: true,
                           })
                         : setChoosing(p)}>
