@@ -26,18 +26,22 @@ export function Classes() {
   const today = dayKey(new Date().toISOString());
   // התצוגה מתחילה מהיום. אפשר לבחור תאריך אחר, גם אחורה, ומשם מוצגים 5 שבועות.
   const [fromDay, setFromDay] = useState(today);
+  // שיעורים וסדנאות בלשוניות נפרדות. סדנאות נקבעות רחוק מראש, אז הן מוצגות לשנה קדימה.
+  const [view, setView] = useState<"classes" | "workshops">(() => (sessionStorage.getItem("classes-view") === "workshops" ? "workshops" : "classes"));
+  const pickView = (v: "classes" | "workshops") => { sessionStorage.setItem("classes-view", v); setSessions(null); setView(v); };
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const from = new Date(`${fromDay}T00:00:00`);
-      const to = new Date(from.getTime() + 35 * 86_400_000);
-      setSessions(await api.getAdminSessions(from, to));
+      const to = new Date(from.getTime() + (view === "workshops" ? 365 : 35) * 86_400_000);
+      const all = await api.getAdminSessions(from, to);
+      setSessions(all.filter((x) => (x.kind === "workshop") === (view === "workshops")));
     } catch (e) {
       setError(errorMessage(e));
       setSessions([]);
     }
-  }, [fromDay]);
+  }, [fromDay, view]);
   useEffect(() => { load(); }, [load]);
 
   const upcoming = useMemo(
@@ -103,13 +107,27 @@ export function Classes() {
       <header className="hello">
         <div>
           <h1>שיעורים</h1>
-          <p className="hello-date" style={{ margin: "4px 0 0" }}>{fromDay === today ? "מהיום ולחודש קדימה" : `מ-${formatDate(fromDay)} ולחמישה שבועות`}</p>
+          <p className="hello-date" style={{ margin: "4px 0 0" }}>
+            {view === "workshops"
+              ? fromDay === today ? "סדנאות מהיום ולשנה קדימה" : `סדנאות מ-${formatDate(fromDay)} ולשנה`
+              : fromDay === today ? "מהיום ולחודש קדימה" : `מ-${formatDate(fromDay)} ולחמישה שבועות`}
+          </p>
         </div>
-        <button type="button" className="settings-btn" onClick={() => setSettingsOpen(true)}>
-          <GearIcon />
-          הגדרות
-        </button>
+        <div className="head-actions">
+          <button type="button" className="icon-btn icon-btn--primary" onClick={() => setEditing({ s: null })}
+            aria-label={view === "workshops" ? "סדנה חדשה" : "שיעור נוסף"} title={view === "workshops" ? "סדנה חדשה" : "שיעור נוסף"}>
+            <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="הגדרות שיעורים" title="הגדרות שיעורים">
+            <GearIcon />
+          </button>
+        </div>
       </header>
+
+      <div className="segment" role="tablist" aria-label="סוג">
+        <button type="button" role="tab" aria-selected={view === "classes"} onClick={() => pickView("classes")}>שיעורים</button>
+        <button type="button" role="tab" aria-selected={view === "workshops"} onClick={() => pickView("workshops")}>סדנאות</button>
+      </div>
 
       <div className="date-jump">
         <Field label="מתאריך">
@@ -126,7 +144,7 @@ export function Classes() {
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       {sessions === null ? <Loading /> : byDay.length === 0 ? (
-        <p className="empty">אין שיעורים בטווח הזה.</p>
+        <p className="empty">{view === "workshops" ? "אין סדנאות בטווח הזה. סדנה חדשה נפתחת בכפתור הפלוס למעלה." : "אין שיעורים בטווח הזה."}</p>
       ) : byDay.map(([k, list]) => (
         <section key={k} aria-labelledby={`d-${k}`}>
           <h2 className="day-title" id={`d-${k}`}>{formatDay(list[0].starts_at)}</h2>
@@ -209,7 +227,6 @@ export function Classes() {
       </Sheet>
       <SubPage open={settingsOpen} title="הגדרות שיעורים" onClose={() => setSettingsOpen(false)}>
         <div className="btn-row" style={{ marginTop: 0 }}>
-          <button type="button" className="btn btn--primary" onClick={() => setEditing({ s: null })}>שיעור נוסף או סדנה</button>
           <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
         </div>
         <p className="row-sub" style={{ margin: "8px 4px 0" }}>שיעורים קבועים נפתחים לבד כל לילה, לחודש קדימה.</p>
@@ -236,7 +253,8 @@ export function Classes() {
         <Templates onChanged={load} />
         <WaitlistSettings />
       </SubPage>
-      <SessionEditor session={editing?.s ?? null} open={!!editing} onClose={() => setEditing(null)} onSaved={load} />
+      <SessionEditor session={editing?.s ?? null} open={!!editing} onClose={() => setEditing(null)} onSaved={load}
+        defaultKind={view === "workshops" ? "workshop" : "regular"} />
     </main>
   );
 }

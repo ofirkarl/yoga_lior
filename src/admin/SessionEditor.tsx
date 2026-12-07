@@ -24,9 +24,9 @@ interface Draft {
   zoomUrl: string;
 }
 
-function blank(): Draft {
+function blank(kind: Draft["kind"]): Draft {
   return {
-    title: "", kind: "workshop", date: dayKey(new Date(Date.now() + 7 * 86_400_000).toISOString()), time: "18:00",
+    title: "", kind, date: dayKey(new Date(Date.now() + 7 * 86_400_000).toISOString()), time: "18:00",
     duration: 120, min: 3, max: 8, zoom: false, zoomUrl: "",
   };
 }
@@ -39,12 +39,12 @@ function fromSession(s: AdminSession): Draft {
 }
 
 /** עריכת שיעור בודד, או יצירת שיעור חד-פעמי / סדנה */
-export function SessionEditor({ session, open, onClose, onSaved }: {
-  session: AdminSession | null; open: boolean; onClose: () => void; onSaved: () => void;
+export function SessionEditor({ session, open, onClose, onSaved, defaultKind = "workshop" }: {
+  session: AdminSession | null; open: boolean; onClose: () => void; onSaved: () => void; defaultKind?: Draft["kind"];
 }) {
   const toast = useToast();
   const ask = useAsk();
-  const [d, setD] = useState<Draft>(blank);
+  const [d, setD] = useState<Draft>(() => blank(defaultKind));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -53,9 +53,9 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
       setD(fromSession(session));
       api.getSessionZoomUrl(session.id).then((u) => setD((x) => ({ ...x, zoomUrl: u }))).catch(() => {});
     } else {
-      setD(blank());
+      setD(blank(defaultKind));
     }
-  }, [open, session]);
+  }, [open, session, defaultKind]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const booked = session ? session.bookings.filter((b) => b.status === "booked" && b.mode === "studio").length : 0;

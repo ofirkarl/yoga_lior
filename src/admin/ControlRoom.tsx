@@ -98,6 +98,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   const low = d.upcoming.filter(
     (s) => s.status === "scheduled" && s.studio + s.zoom < s.min && new Date(s.cancel_deadline).getTime() > now,
   );
+  // כרטיס נפרד רק כשיש מה לעשות עכשיו: ביטול אוטומטי פעיל ומועד הביטול ב-24 השעות הקרובות.
+  // כל השאר מסוכם בשורה אחת שמובילה ל"השבוע הקרוב".
+  const urgent = auto ? low.filter((s) => new Date(s.cancel_deadline).getTime() - now < 24 * 3_600_000) : [];
+  const lowRest = low.length - urgent.length;
   const k = d.kpis;
 
   return (
@@ -131,7 +135,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         <section aria-labelledby="attn">
           <h2 id="attn" className="visually-hidden">דורש תשומת לב</h2>
           <ul className="alert-list">
-            {low.map((s) => {
+            {urgent.map((s) => {
               const kept = keep.has(s.session_id);
               const n = s.studio + s.zoom;
               return (
@@ -153,6 +157,15 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
                 </li>
               );
             })}
+            {lowRest > 0 && (
+              <li className="alert-item alert-item--info">
+                <span>
+                  <strong>{lowRest === 1 ? "שיעור אחד" : `${lowRest} שיעורים`} בשבוע הקרוב {urgent.length ? "עוד " : ""}מתחת למינימום</strong>
+                  {auto ? "יבוטלו אוטומטית אם לא יירשמו מספיק עד מועד הביטול." : "הביטול האוטומטי כבוי, אז הם יתקיימו."}
+                  <button type="button" className="alert-link" onClick={() => setDetail("week")}>לפירוט בשבוע הקרוב</button>
+                </span>
+              </li>
+            )}
             {d.pending.length > 0 && (
               <li className="alert-item alert-item--info">
                 <span>
@@ -191,7 +204,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
           {d.upcoming.length === 0 ? (
             <p className="empty">אין שיעורים בשבוע הקרוב.</p>
           ) : (
-            <ul className="row-list">{d.upcoming.map((s) => <WeekRow key={s.session_id} s={s} />)}</ul>
+            <ul className="row-list">{d.upcoming.map((s) => (
+              <WeekRow key={s.session_id} s={s} auto={auto} kept={keep.has(s.session_id)} busy={keepBusy === s.session_id}
+                onKeep={(v) => toggleKeep(s.session_id, v)} />
+            ))}</ul>
           )}
         </div>
         <button type="button" className="btn btn--secondary btn--block" onClick={() => { setDetail(null); go("classes"); }}>לכל השיעורים</button>
@@ -355,7 +371,9 @@ function KpiGrid({ tiles }: { tiles: Tile[] }) {
   );
 }
 
-function WeekRow({ s }: { s: DashboardSession }) {
+function WeekRow({ s, auto, kept, busy, onKeep }: {
+  s: DashboardSession; auto: boolean; kept: boolean; busy: boolean; onKeep: (keep: boolean) => void;
+}) {
   const total = s.studio + s.zoom;
   const cancelled = s.status === "cancelled";
   const pct = Math.min(100, Math.round((s.studio / s.max) * 100));
@@ -380,6 +398,15 @@ function WeekRow({ s }: { s: DashboardSession }) {
               {lowNow && `עוד ${s.min - total} למינימום`}
               {lowNow && s.waitlist > 0 && " · "}
               {s.waitlist > 0 && `${s.waitlist} ברשימת המתנה`}
+            </p>
+          )}
+          {lowNow && (auto || kept) && new Date(s.cancel_deadline).getTime() > Date.now() && (
+            <p className="row-sub" style={{ margin: 0 }}>
+              {kept ? "יתקיים גם בלי מינימום. " : `יבוטל אוטומטית אם לא יירשמו עד ${formatDeadline(s.cancel_deadline)}. `}
+              <button type="button" className="alert-link" disabled={busy} onClick={() => onKeep(!kept)}>
+                {kept ? "להחזיר ביטול אוטומטי" : "לא לבטל"}
+                <span className="visually-hidden"> את {s.title}, {formatShortWhen(s.starts_at)}</span>
+              </button>
             </p>
           )}
         </>
