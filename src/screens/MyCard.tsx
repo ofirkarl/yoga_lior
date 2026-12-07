@@ -6,7 +6,7 @@ import type { AttendMode, Entitlement, Order, Profile, ShopProduct } from "../li
 import { runningCard } from "../lib/cards";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
-import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
+import { Collapse, Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
 import { takeReturnParam } from "../lib/returnParams";
 
 /** "שבוע", "6 שבועות", "חודשיים" */
@@ -367,7 +367,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         </details>
       )}
 
-      <h2 className="section-heading">הפרטים שלי</h2>
+      <Collapse id="my-details" title="הפרטים שלי" meta={profile.phone ?? undefined}>
       <form className="card stack" onSubmit={save}>
         <Field label="שם מלא">
           {({ id }) => <input id={id} className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />}
@@ -381,6 +381,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           {saving ? "בשמירה…" : "שמירת הפרטים"}
         </button>
       </form>
+      </Collapse>
 
       <PushCard audience="member" />
 
