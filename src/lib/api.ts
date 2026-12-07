@@ -277,7 +277,7 @@ export const api = {
     return must(
       await supabase
         .from("profiles")
-        .select("id, full_name, phone, email, username, role, status, must_change_password, created_at, archived_at, entitlements(id, title, mode, entries_total, entries_left, valid_from, valid_until, status)")
+        .select("id, full_name, phone, email, username, role, status, must_change_password, created_at, archived_at, deleted_at, entitlements(id, title, mode, entries_total, entries_left, valid_from, valid_until, status)")
         .eq("role", "trainee")
         .order("full_name"),
     ) as Member[];
@@ -514,8 +514,17 @@ export const api = {
     return must(await supabase.rpc("admin_rotate_backup_token")) as string;
   },
 
-  /** מחיקת מתאמן. "deleted": נמחק לגמרי. "anonymized": יש לו תשלומים, אז רק הפרטים האישיים נמחקו. */
-  async deleteMember(userId: string): Promise<"deleted" | "anonymized"> {
+  /** מחיקה: הלקוח עובר לארכיון, החשבון ננעל, ואפשר לשחזר */
+  async deleteMember(userId: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_member", { p_user: userId }));
+  },
+
+  async restoreMember(userId: string): Promise<void> {
+    must(await supabase.rpc("admin_restore_member", { p_user: userId }));
+  },
+
+  /** מחיקה לצמיתות, מתוך הארכיון. "deleted": נמחק לגמרי. "anonymized": יש לו תשלומים, אז רק הפרטים האישיים נמחקו. */
+  async purgeMember(userId: string): Promise<"deleted" | "anonymized"> {
     const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "delete", user_id: userId } });
     if (error) throw await functionError(error);
     return (data as { result: "deleted" | "anonymized" }).result;

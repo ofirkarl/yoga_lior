@@ -184,7 +184,15 @@ export const api = {
   async getZoomLink() { return "https://zoom.us/j/000"; },
 
   /* ---------- ניהול ---------- */
-  async deleteMember() { return "deleted" as const; },
+  async deleteMember(id: string) {
+    await wait(); const m = members.find((x) => x.id === id);
+    if (m) { m.deleted_at = new Date().toISOString(); m.archived_at ??= m.deleted_at; m.status = "blocked"; }
+  },
+  async restoreMember(id: string) {
+    await wait(); const m = members.find((x) => x.id === id);
+    if (m) { m.deleted_at = null; m.archived_at = null; m.status = "active"; }
+  },
+  async purgeMember(id: string) { await wait(); const i = members.findIndex((x) => x.id === id); if (i >= 0) members.splice(i, 1); return "deleted" as const; },
   async setArchived() {},
   async resetEntitlement() { await wait(); },
   async lastOnlinePayment() { return scenario === "pay" ? new Date(Date.now() - 3 * 3_600_000).toISOString() : null; },
@@ -323,7 +331,7 @@ const products: Product[] = [
   { id: "p5", name: "כרטיסייה 10 כניסות – 6 שבועות", kind: "punch", mode: "studio", price_ils: 650, entries: 10, validity_days: 42, active: true },
 ];
 
-const mk = (id: string, full_name: string, status: "pending" | "active", cards: Entitlement[] = []): Member => ({
+const mk = (id: string, full_name: string, status: "pending" | "active" | "blocked", cards: Entitlement[] = []): Member => ({
   id, full_name, status, phone: "050-0000000", email: `${id}@example.com`, username: null, role: "trainee",
   must_change_password: false, created_at: new Date(Date.now() - 3 * DAY).toISOString(), entitlements: cards, archived_at: null,
 });

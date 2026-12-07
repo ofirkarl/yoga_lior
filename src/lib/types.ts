@@ -245,6 +245,8 @@ export interface Member extends Profile {
   created_at: string;
   /** בארכיון: לא חסום, רק מוסתר מהרשימה הראשית */
   archived_at: string | null;
+  /** נמחק: בארכיון, החשבון נעול, ואפשר לשחזר */
+  deleted_at?: string | null;
   entitlements: Entitlement[];
 }
 

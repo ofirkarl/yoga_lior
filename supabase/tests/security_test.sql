@@ -233,7 +233,7 @@ reset role;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 select t.ok(admin_generate_sessions(current_date + 1, current_date + 14) = 12, 'שבועיים של מערכת = 12 שיעורים (מחר והלאה, כדי ששיעור שכבר עבר היום לא ישנה את הספירה)');
-select t.ok(admin_generate_sessions(current_date, current_date + 13) = 0, 'הרצה חוזרת לא יוצרת כפילויות');
+select t.ok(admin_generate_sessions(current_date + 1, current_date + 14) = 0, 'הרצה חוזרת לא יוצרת כפילויות');
 select t.ok((select bool_and(to_char(cancel_deadline at time zone 'Asia/Jerusalem', 'HH24:MI') = '20:00')
              from class_sessions where title = 'מתחילים'), 'שיעור מתחילים (בוקר) נסגר לביטול ב-20:00 בערב שלפני');
 reset role;
@@ -610,6 +610,10 @@ select t.fails($q$select admin_set_archived('00000000-0000-0000-0000-0000000000e
 update profiles set archived_at = now() where id = auth.uid();
 select t.ok((select archived_at is null from profiles where id = auth.uid()), 'מתאמן לא משנה בעצמו את מצב הארכיון');
 select t.fails($q$select admin_prepare_delete_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא מוחק אחרים');
+select t.fails($q$select admin_delete_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא מעביר אחרים למחוקים');
+select t.fails($q$select admin_restore_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא משחזר');
+update profiles set deleted_at = now() where id = auth.uid();
+select t.ok((select deleted_at is null from profiles where id = auth.uid()), 'מתאמן לא מסמן את עצמו כנמחק');
 
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_archived('00000000-0000-0000-0000-0000000000e1', true);
@@ -627,6 +631,19 @@ select id, '00000000-0000-0000-0000-0000000000c1', 'studio', 'booked' from class
 
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.fails($q$select admin_delete_member('00000000-0000-0000-0000-00000000000a')$q$, 'cannot_delete_self', 'מחיקה לארכיון: לא את עצמך');
+select admin_delete_member('00000000-0000-0000-0000-0000000000e1');
+select t.ok((select deleted_at is not null and archived_at is not null and status = 'blocked'
+             from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מחיקה: הלקוח עובר לארכיון וננעל');
+select t.ok((select count(*) from bookings b join class_sessions s on s.id = b.session_id
+             where s.title = 'מחיקה' and b.user_id = '00000000-0000-0000-0000-0000000000e1' and b.status = 'booked') = 0,
+            'מחיקה: ההרשמות העתידיות בוטלו');
+select t.ok((select full_name = 'אייל' from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מחיקה: הפרטים נשמרים לשחזור');
+select admin_restore_member('00000000-0000-0000-0000-0000000000e1');
+select t.ok((select deleted_at is null and archived_at is null and status = 'active'
+             from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'שחזור: הלקוח חוזר לרשימה ופעיל');
+select t.fails($q$select admin_restore_member('00000000-0000-0000-0000-0000000000e1')$q$, 'member_not_found', 'שחזור רק למי שנמחק');
+select admin_delete_member('00000000-0000-0000-0000-0000000000e1');
 select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000e1') = 'delete', 'מתאמן בלי תשלומים נמחק לגמרי');
 select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000c1') = 'anonymized', 'מתאמן עם תשלומים: הפרטים נמחקים והכספים נשמרים');
 reset role;

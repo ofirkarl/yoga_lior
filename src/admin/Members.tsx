@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { ageFrom, dayKey, formatDate, formatMoney, METHOD_LABEL, whatsappUrl } from "../lib/format";
@@ -66,8 +66,8 @@ export function Members() {
     : activeAll.filter((m) => (activeCards(m).length > 0) === (filter === "valid"));
   const allActive = (members ?? []).filter((m) => m.status === "active" && !m.archived_at);
   const withCard = allActive.filter((m) => activeCards(m).length > 0).length;
-  const archived = filtered.filter((m) => m.status === "active" && m.archived_at);
-  const blocked = filtered.filter((m) => m.status === "blocked");
+  const archived = filtered.filter((m) => m.archived_at && (m.status === "active" || m.deleted_at));
+  const blocked = filtered.filter((m) => m.status === "blocked" && !m.deleted_at);
   const open = members?.find((m) => m.id === openId) ?? null;
 
   async function setStatus(m: Member, status: "active" | "blocked") {
@@ -93,10 +93,34 @@ export function Members() {
   }
 
   async function remove(m: Member) {
-    const who = m.full_name || m.username || "המתאמן";
+    const who = m.full_name || m.username || "הלקוח";
     try {
-      const r = await api.deleteMember(m.id);
-      toast(r === "deleted" ? `${who} נמחק מהמערכת.` : `הפרטים של ${who} נמחקו. התשלומים נשמרו בלי שם.`);
+      await api.deleteMember(m.id);
+      toast(`${who} נמחק ועבר לארכיון. אפשר לשחזר משם.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function restore(m: Member) {
+    const who = m.full_name || m.username || "הלקוח";
+    try {
+      await api.restoreMember(m.id);
+      toast(`${who} שוחזר וחזר לרשימת הלקוחות.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function purge(m: Member) {
+    const who = m.full_name || m.username || "הלקוח";
+    try {
+      const r = await api.purgeMember(m.id);
+      toast(r === "deleted" ? `${who} נמחק לצמיתות.` : `הפרטים של ${who} נמחקו לצמיתות. התשלומים נשמרו בלי שם.`);
       setOpenId(null);
       await load();
     } catch (e) {
@@ -197,13 +221,13 @@ export function Members() {
           {archived.length > 0 && (
             <details className="card" open={!!q.trim()}>
               <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 44, display: "flex", alignItems: "center" }}>ארכיון ({archived.length})</summary>
-              <p className="row-sub" style={{ margin: "4px 0 8px" }}>לא חסומים. מי שנרשם שוב לשיעור חוזר לרשימת הפעילים לבד.</p>
+              <p className="row-sub" style={{ margin: "4px 0 8px" }}>מי שהועבר לארכיון לא חסום, ואם נרשם שוב לשיעור הוא חוזר לרשימה לבד. מי שנמחק לא יכול להיכנס, ואפשר לשחזר אותו.</p>
               <ul className="row-list">
                 {archived.map((m) => (
                   <li key={m.id} style={{ padding: 0 }}>
                     <button type="button" className="member-btn" onClick={() => setOpenId(m.id)}>
                       <span className="member-name">{m.full_name || m.username || "ללא שם"}</span>
-                      <span className="row-sub">בארכיון מ-{formatDate(m.archived_at!.slice(0, 10))}</span>
+                      <span className="row-sub">{m.deleted_at ? `נמחק ב-${formatDate(m.deleted_at.slice(0, 10))}` : `בארכיון מ-${formatDate(m.archived_at!.slice(0, 10))}`}</span>
                     </button>
                   </li>
                 ))}
@@ -229,7 +253,8 @@ export function Members() {
       )}
 
       <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "מתאמן"} titleNote={open?.full_name && open.username ? open.username : null}>
-        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)} />}
+        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)}
+          onRestore={() => restore(open)} onPurge={() => purge(open)} />}
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setOpenId(null)}>סגירה</button>
       </Sheet>
 
@@ -256,9 +281,9 @@ export function Members() {
   );
 }
 
-function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }: {
+function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete, onRestore, onPurge }: {
   m: Member; products: Product[]; onChanged: () => Promise<void>; onStatus: (s: "active" | "blocked") => void;
-  onArchive: (archived: boolean) => void; onDelete: () => void;
+  onArchive: (archived: boolean) => void; onDelete: () => void; onRestore: () => void; onPurge: () => void;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -384,6 +409,11 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 
   return (
     <div className="stack">
+      {m.deleted_at && (
+        <p className="notice notice--info">
+          נמחק ב-{formatDate(m.deleted_at.slice(0, 10))}. החשבון נעול וההרשמות לשיעורים הבאים בוטלו. הפרטים, הכרטיסיות וההיסטוריה נשמרו. אפשר לשחזר בתחתית הדף.
+        </p>
+      )}
       <div className="member-head">
         {age !== null && <p className="member-age">גיל {age}</p>}
         {m.phone && (
@@ -572,31 +602,57 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
         </div>
       )}
 
-      <div className="btn-row">
-        {m.username && <button type="button" className="btn btn--ghost" onClick={reset}>איפוס סיסמה</button>}
-        {m.status === "active"
-          ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "היא לא תוכל להירשם לשיעורים. אפשר לבטל את החסימה בכל רגע.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
-          : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
-        {m.status === "active" && (
-          <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>
-            {m.archived_at ? "החזרה מהארכיון" : "העברה לארכיון"}
-          </button>
-        )}
-      </div>
+      {m.deleted_at ? (
+        <>
+          <button type="button" className="btn btn--primary btn--block" onClick={onRestore}>שחזור הלקוח</button>
+          <div className="danger-zone">
+            <ConfirmButton label="מחיקה לצמיתות" confirmLabel="אישור מחיקה לצמיתות" onConfirm={onPurge}
+              note="אי אפשר לבטל. אם יש תשלומים, הם נשמרים בלי שם, וכל השאר נמחק." />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="btn-row">
+            {m.username && <button type="button" className="btn btn--ghost" onClick={reset}>איפוס סיסמה</button>}
+            {m.status === "active"
+              ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "היא לא תוכל להירשם לשיעורים. אפשר לבטל את החסימה בכל רגע.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
+              : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
+            {m.status === "active" && (
+              <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>
+                {m.archived_at ? "החזרה מהארכיון" : "העברה לארכיון"}
+              </button>
+            )}
+          </div>
 
-      <div className="danger-zone">
-        <button type="button" className="btn btn--danger btn--block" onClick={async () => {
-          const typed = await ask({
-            title: `מחיקת ${m.full_name || m.username || "המתאמן"}`,
-            message: "ההרשמות לשיעורים הבאים יבוטלו, והחשבון יימחק. אם יש לו תשלומים, הם יישמרו בלי שם, וכל השאר (שם, טלפון, אימייל, הצהרת בריאות) יימחק. אי אפשר לבטל את זה. אם רק רוצים להוריד אותו מהרשימה, עדיף ארכיון.",
-            input: 'כדי לאשר, כתבו "מחיקה"',
-            confirm: "מחיקה לצמיתות",
-            danger: true,
-          });
-          if (typed === null) return;
-          if (typed !== "מחיקה") { toast('המחיקה בוטלה: צריך לכתוב "מחיקה".'); return; }
-          onDelete();
-        }}>מחיקת המתאמן</button>
+          <div className="danger-zone">
+            <ConfirmButton label="מחיקת הלקוח" confirmLabel="אישור מחיקה" onConfirm={onDelete}
+              note="ההרשמות לשיעורים הבאים יבוטלו והחשבון יינעל. הלקוח עובר לארכיון, ואפשר לשחזר אותו משם." />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** לחיצה ראשונה מחליפה את הכפתור בכפתור אישור; בלי אישור תוך כמה שניות, הוא חוזר */
+function ConfirmButton({ label, confirmLabel, note, onConfirm }: { label: string; confirmLabel: string; note: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function arm() {
+    setArmed(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setArmed(false), 6000);
+    requestAnimationFrame(() => confirmRef.current?.focus());
+  }
+  if (!armed) return <button type="button" className="btn btn--danger btn--block" onClick={arm}>{label}</button>;
+  return (
+    <div role="group" aria-label={label}>
+      <p className="row-sub" style={{ margin: "0 0 8px" }} aria-live="polite">{note}</p>
+      <div className="btn-row">
+        <button ref={confirmRef} type="button" className="btn btn--danger btn--solid" onClick={() => { window.clearTimeout(timer.current); setArmed(false); onConfirm(); }}>{confirmLabel}</button>
+        <button type="button" className="btn btn--ghost" onClick={() => { window.clearTimeout(timer.current); setArmed(false); }}>ביטול</button>
       </div>
     </div>
   );
