@@ -89,8 +89,8 @@ const mockOrders: Order[] = [
 const ents: Entitlement[] = [
   { id: "e1", title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio", entries_total: 10, entries_left: scenario === "last" ? 1 : 3, product_id: "p4",
     valid_from: "2026-10-20", valid_until: new Date(Date.now() + 5 * DAY).toISOString().slice(0, 10), status: "active" },
-  { id: "e2", title: "כרטיסיית זום 4 כניסות", mode: "zoom", entries_total: 4, entries_left: 3,
-    valid_from: "2026-11-01", valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active" },
+  ...(scenario === "nozoom" ? [] : [{ id: "e2", title: "כרטיסיית זום 4 כניסות", mode: "zoom" as const, entries_total: 4, entries_left: 3,
+    valid_from: "2026-11-01", valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active" as const }]),
   { id: "e0", title: "שיעור ניסיון", mode: "studio", entries_total: 1, entries_left: 0,
     valid_from: "2026-10-10", valid_until: "2026-10-16", status: "used_up" },
 ];
@@ -140,6 +140,7 @@ export const api = {
       { id: "p2", name: "שיעור בודד", kind: "single", mode: "studio", price_ils: 90, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p3", name: "כרטיסייה 5 כניסות", kind: "punch", mode: "studio", price_ils: 375, entries: 5, validity_days: 42, available: true, pending_order: null },
       { id: "p4", name: "כרטיסייה 10 כניסות", kind: "punch", mode: "studio", price_ils: 650, entries: 10, validity_days: 42, available: true, pending_order: null },
+      { id: "p6", name: "שיעור זום בודד", kind: "single", mode: "zoom", price_ils: 40, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p5", name: "זום, 4 שיעורים", kind: "punch", mode: "zoom", price_ils: 140, entries: 4, validity_days: 60, available: true, pending_order: null },
     ] as ShopProduct[];
   },

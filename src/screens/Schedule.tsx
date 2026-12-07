@@ -27,7 +27,7 @@ function greeting(): string {
   return h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
 }
 
-export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () => void; balance?: ReactNode; name?: string; onBuy?: () => void }) {
+export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () => void; balance?: ReactNode; name?: string; onBuy?: (mode?: AttendMode) => void }) {
   const toast = useToast();
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -243,7 +243,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
             <p style={{ margin: 0 }}>{actionError}</p>
             {needsCard && onBuy && (
               <button type="button" className="btn btn--secondary btn--block" style={{ marginTop: 12 }}
-                onClick={() => { setPending(null); setNeedsCard(false); setActionError(null); onBuy(); }}>
+                onClick={() => { const mode = pending?.action === "book" && pending.item.kind !== "workshop" ? pending.mode : undefined; setPending(null); setNeedsCard(false); setActionError(null); onBuy(mode); }}>
                 לרכישה
               </button>
             )}
@@ -266,7 +266,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
           </button>
         </div>
       </Sheet>
-      <RenewSheet card={renewCard} onClose={() => setRenewCard(null)} onOther={() => onBuy?.()} />
+      <RenewSheet card={renewCard} onClose={() => setRenewCard(null)} onOther={() => onBuy?.(renewCard?.mode)} />
     </main>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatDay, formatMoney, formatTime, greetingText } from "../lib/format";
-import type { Entitlement, Order, Profile, ShopProduct } from "../lib/types";
+import type { AttendMode, Entitlement, Order, Profile, ShopProduct } from "../lib/types";
 import { runningCard } from "../lib/cards";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
@@ -46,6 +46,12 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   const [placed, setPlaced] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(false);
+  // הגעה מ"לרכישה" בהרשמה לשיעור בזום או בסטודיו: מציגים רק את המוצרים של המסלול הזה
+  const [shopMode, setShopMode] = useState<AttendMode | null>(() => {
+    const m = sessionStorage.getItem("shop-mode");
+    sessionStorage.removeItem("shop-mode");
+    return m === "zoom" || m === "studio" ? m : null;
+  });
   // חזרה מדף התשלום: מחכים לאישור ממורנינג (בדרך כלל כמה שניות)
   const [returned] = useState(() => {
     const paid = takeReturnParam("paid");
@@ -285,26 +291,47 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         <p className="quiet">אין כרגע מוצרים לרכישה באפליקציה.</p>
       ) : (
         <>
-        {runningCard(ents ?? [], "studio") && (
-          <p className="quiet" style={{ margin: "0 4px 8px" }}>יש לך כרטיסייה פעילה. אפשר לחדש כשנשארת בה כניסה אחת, ואז נציע את זה גם בהרשמה לשיעור.</p>
-        )}
-        <ul className="shop">
-          {shop.filter((p) => p.available).map((p) => {
-            const running = p.session_id ? null : runningCard(ents ?? [], p.mode);
-            return (
-            <li key={p.id}>
-              <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order || !!running}>
-                <span className="shop-text">
-                  <span className="shop-name">{p.name}</span>
-                  <span className="shop-detail">{running ? `יש כרטיסייה פעילה עד ${formatDate(running.valid_until)}` : p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
-                  {p.description && <span className="shop-detail">{p.description}</span>}
-                </span>
-                <span className="shop-price">{formatMoney(p.price_ils)}</span>
-              </button>
-            </li>
-            );
-          })}
-        </ul>
+        {(() => {
+          // מוצר רגיל במסלול שיש בו כרטיסייה פעילה לא מוצג בכלל: אי אפשר לקנות אותו עכשיו
+          const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
+          const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
+          const list = inMode.filter((p) => p.session_id || !running[p.mode]);
+          const modes = (shopMode ? [shopMode] : (["studio", "zoom"] as const)).filter((m) => running[m] && shop.some((p) => p.available && p.mode === m));
+          return (
+            <>
+              {shopMode && (
+                <p className="quiet" style={{ margin: "0 4px 8px" }}>
+                  {shopMode === "zoom" ? "כרטיסיות לשיעורי זום." : "כרטיסיות לשיעורים בסטודיו."}{" "}
+                  <button type="button" className="text-btn" onClick={() => setShopMode(null)}>לכל המוצרים</button>
+                </p>
+              )}
+              {modes.length > 0 && (
+                <p className="notice notice--info" style={{ margin: "0 0 8px" }}>
+                  יש לך כרטיסייה פעילה {modes.map((m) => `${shopMode ? "" : m === "zoom" ? "לזום " : "לסטודיו "}עד ${formatDate(running[m]!.valid_until)}`).join(" ו")}.
+                  {" "}כשתישאר כניסה אחת, נציע לחדש בהרשמה לשיעור.
+                </p>
+              )}
+              {list.length === 0 ? (
+                modes.length === 0 && <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
+              ) : (
+              <ul className="shop">
+                {list.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order}>
+                      <span className="shop-text">
+                        <span className="shop-name">{p.name}</span>
+                        <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
+                        {p.description && <span className="shop-detail">{p.description}</span>}
+                      </span>
+                      <span className="shop-price">{formatMoney(p.price_ils)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              )}
+            </>
+          );
+        })()}
         </>
       )}
 
