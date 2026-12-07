@@ -220,8 +220,8 @@ select t.ok((select entries_left from entitlements where title = 'זום 4') = 4
 select t.ok((select entries_left from entitlements e join profiles p on p.id = e.user_id
              where p.full_name = 'מיכל') = 5, 'ביטול שיעור מחזיר ניקוב לסטודיו');
 select t.ok((select count(*) from audit_log where action = 'cancel_session') = 1, 'הביטול נרשם ביומן');
-select t.fails('select admin_adjust_entitlement((select id from entitlements limit 1), 2)', 'reason_required',
-               'תיקון ידני מחייב סיבה');
+select t.ok((select id from admin_adjust_entitlement((select id from entitlements order by created_at limit 1), 0)) is not null,
+            'תיקון ידני עובר גם בלי סיבה');
 reset role;
 
 set role authenticated;
@@ -711,11 +711,18 @@ set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', 'בדיקה'), 'admin_only', 'מתאמנת לא מאפסת כרטיסייה');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', ''), 'reason_required', 'איפוס דורש סיבה');
+select admin_adjust_entitlement(:'rent', 0, null, '  ');
 select admin_reset_entitlement(:'rent', 'כרטיסיית בדיקה');
 reset role;
 select t.ok((select status = 'cancelled' and entries_left = 0 from entitlements where id = :'rent'), 'הכרטיסייה אופסה ובוטלה');
 select t.ok((select details->>'reason' = 'כרטיסיית בדיקה' from audit_log where action = 'reset_entitlement' order by created_at desc limit 1), 'האיפוס והסיבה נרשמו ביומן');
+select t.ok((select details->'reason' = 'null'::jsonb from audit_log where action = 'adjust_entitlement' and target_id = :'rent' order by created_at desc limit 1), 'סיבה ריקה נשמרת כריקה');
+select id as rent2 from entitlements where status = 'active' and entries_left > 0 order by created_at limit 1 \gset
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_reset_entitlement(:'rent2', null);
+reset role;
+select t.ok((select status = 'cancelled' from entitlements where id = :'rent2'), 'איפוס עובר גם בלי סיבה');
 
 -- ===== מדף ושיעורים: עריכה, סדנה עם כרטיס =====
 set role authenticated;

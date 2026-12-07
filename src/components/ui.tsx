@@ -163,7 +163,7 @@ export const PeopleIcon = () =>
   icon(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.4.2 4.2 1.7 4.8 4.3" /></>);
 
 /* ---------- שאלת אישור נגישה (במקום confirm/prompt של הדפדפן) ---------- */
-type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string };
+type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string; /** שדה רשות: אפשר לאשר כשהוא ריק (מחזיר "") */ optional?: boolean };
 type AskFn = (o: AskOptions) => Promise<string | null>;
 const AskCtx = createContext<AskFn>(async () => null);
 export const useAsk = () => useContext(AskCtx);
@@ -187,7 +187,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
         )}
         <div className="btn-row">
           <button type="button" className={`btn ${req?.danger ? "btn--danger" : "btn--primary"}`}
-                  disabled={!!req?.input && value.trim().length < 2} onClick={() => close(req?.input ? value.trim() : "yes")}>
+                  disabled={!!req?.input && !req.optional && value.trim().length < 2} onClick={() => close(req?.input ? value.trim() : "yes")}>
             {req?.confirm}
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => close(null)}>חזרה</button>
