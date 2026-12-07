@@ -6,7 +6,7 @@ import type { AttendMode, Entitlement, Order, Profile, ShopProduct } from "../li
 import { runningCard } from "../lib/cards";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
-import { Collapse, Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
+import { Collapse, Field, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { takeReturnParam } from "../lib/returnParams";
 
 /** "שבוע", "6 שבועות", "חודשיים" */
@@ -29,8 +29,10 @@ function whatsappLink(phone: string, text: string): string {
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
 
-export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdateHealth, switcher, balance }: {
+export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdateHealth, switcher, balance, onLeaveBuy }: {
   profile: Profile; refreshKey: number; onProfileSaved: () => void; onChanged?: () => void; onUpdateHealth?: () => void; switcher?: ReactNode; balance?: ReactNode;
+  /** יציאה מדף הרכישה שנפתח מלוח השיעורים: חוזרים לשם */
+  onLeaveBuy?: () => void;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -46,7 +48,13 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   const [placed, setPlaced] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(false);
-  // הגעה מ"לרכישה" בהרשמה לשיעור בזום או בסטודיו: מציגים רק את המוצרים של המסלול הזה
+  // הגעה מ"לרכישה" בלוח השיעורים: דף רכישה נפרד, בלי שאר התוכן של הלשונית
+  const [buyOnly, setBuyOnly] = useState(() => {
+    const v = sessionStorage.getItem("scroll-to") === "shop";
+    sessionStorage.removeItem("scroll-to");
+    return v;
+  });
+  // ובהרשמה לשיעור בזום או בסטודיו: רק המוצרים של המסלול הזה
   const [shopMode, setShopMode] = useState<AttendMode | null>(() => {
     const m = sessionStorage.getItem("shop-mode");
     sessionStorage.removeItem("shop-mode");
@@ -78,16 +86,6 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   }, []);
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  // הגעה מ"לרכישה" בלוח השיעורים: גלילה לאזור הרכישה
-  useEffect(() => {
-    if (shop === null || sessionStorage.getItem("scroll-to") !== "shop") return;
-    sessionStorage.removeItem("scroll-to");
-    const h = document.getElementById("shop-h");
-    if (h) {
-      h.scrollIntoView({ behavior: "smooth", block: "start" });
-      h.focus({ preventScroll: true });
-    }
-  }, [shop]);
 
   // בודקים כל 3 שניות בדקה וחצי הראשונות, ואחר כך כל 10 שניות עד 10 דקות.
   // חזרה לאפליקציה (למשל מדפדפן אחר אחרי התשלום) בודקת מיד.
@@ -224,6 +222,58 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
 
   const payText = (o: Order) => `היי ליאור, הזמנתי באפליקציה: ${o.title} (${formatMoney(o.amount_ils)}). איך הכי נוח לשלם?`;
 
+  const shopList = (
+    <>
+      {shop === null ? null : shop.length === 0 ? (
+        <p className="quiet">אין כרגע מוצרים לרכישה באפליקציה.</p>
+      ) : (
+        <>
+        {(() => {
+          // מוצר רגיל במסלול שיש בו כרטיסייה פעילה לא מוצג בכלל: אי אפשר לקנות אותו עכשיו
+          const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
+          const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
+          const list = inMode.filter((p) => p.session_id || !running[p.mode]);
+          const modes = (shopMode ? [shopMode] : (["studio", "zoom"] as const)).filter((m) => running[m] && shop.some((p) => p.available && p.mode === m));
+          return (
+            <>
+              {shopMode && (
+                <p className="quiet" style={{ margin: "0 4px 8px" }}>
+                  {!buyOnly && <>{shopMode === "zoom" ? "כרטיסיות לשיעורי זום." : "כרטיסיות לשיעורים בסטודיו."}{" "}</>}
+                  <button type="button" className="text-btn" onClick={() => setShopMode(null)}>לכל המוצרים</button>
+                </p>
+              )}
+              {modes.length > 0 && (
+                <p className="notice notice--info" style={{ margin: "0 0 8px" }}>
+                  יש לך כרטיסייה פעילה {modes.map((m) => `${shopMode ? "" : m === "zoom" ? "לזום " : "לסטודיו "}עד ${formatDate(running[m]!.valid_until)}`).join(" ו")}.
+                  {" "}כשתישאר כניסה אחת, נציע לחדש בהרשמה לשיעור.
+                </p>
+              )}
+              {list.length === 0 ? (
+                modes.length === 0 && <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
+              ) : (
+              <ul className="shop">
+                {list.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order}>
+                      <span className="shop-text">
+                        <span className="shop-name">{p.name}</span>
+                        <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
+                        {p.description && <span className="shop-detail">{p.description}</span>}
+                      </span>
+                      <span className="shop-price">{formatMoney(p.price_ils)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              )}
+            </>
+          );
+        })()}
+        </>
+      )}
+    </>
+  );
+
   return (
     <main id="main" className="page">
       <header className="hello">
@@ -286,52 +336,10 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         </section>
       ))}
 
-      <h2 className="section-heading" id="shop-h" tabIndex={-1}>רכישה</h2>
-      {shop === null ? null : shop.length === 0 ? (
-        <p className="quiet">אין כרגע מוצרים לרכישה באפליקציה.</p>
-      ) : (
+      {!buyOnly && (
         <>
-        {(() => {
-          // מוצר רגיל במסלול שיש בו כרטיסייה פעילה לא מוצג בכלל: אי אפשר לקנות אותו עכשיו
-          const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
-          const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
-          const list = inMode.filter((p) => p.session_id || !running[p.mode]);
-          const modes = (shopMode ? [shopMode] : (["studio", "zoom"] as const)).filter((m) => running[m] && shop.some((p) => p.available && p.mode === m));
-          return (
-            <>
-              {shopMode && (
-                <p className="quiet" style={{ margin: "0 4px 8px" }}>
-                  {shopMode === "zoom" ? "כרטיסיות לשיעורי זום." : "כרטיסיות לשיעורים בסטודיו."}{" "}
-                  <button type="button" className="text-btn" onClick={() => setShopMode(null)}>לכל המוצרים</button>
-                </p>
-              )}
-              {modes.length > 0 && (
-                <p className="notice notice--info" style={{ margin: "0 0 8px" }}>
-                  יש לך כרטיסייה פעילה {modes.map((m) => `${shopMode ? "" : m === "zoom" ? "לזום " : "לסטודיו "}עד ${formatDate(running[m]!.valid_until)}`).join(" ו")}.
-                  {" "}כשתישאר כניסה אחת, נציע לחדש בהרשמה לשיעור.
-                </p>
-              )}
-              {list.length === 0 ? (
-                modes.length === 0 && <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
-              ) : (
-              <ul className="shop">
-                {list.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order}>
-                      <span className="shop-text">
-                        <span className="shop-name">{p.name}</span>
-                        <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
-                        {p.description && <span className="shop-detail">{p.description}</span>}
-                      </span>
-                      <span className="shop-price">{formatMoney(p.price_ils)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              )}
-            </>
-          );
-        })()}
+      <h2 className="section-heading" id="shop-h" tabIndex={-1}>רכישה</h2>
+          {shopList}
         </>
       )}
 
@@ -401,6 +409,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       <p className="trust-note">
         הפרטים נשמרים בשרתים באירופה, ורק ליאור רואה אותם. <a href="/privacy.html">מדיניות פרטיות</a>
       </p>
+
+      <SubPage open={buyOnly} title={shopMode === "zoom" ? "רכישה לשיעורי זום" : shopMode === "studio" ? "רכישה לסטודיו" : "רכישה"}
+        onClose={() => { setBuyOnly(false); setShopMode(null); onLeaveBuy?.(); }}>
+        {shopList}
+      </SubPage>
 
       <Sheet open={!!choosing} onClose={() => !busy && setChoosing(null)} title="סיכום הזמנה">
         {choosing && (
