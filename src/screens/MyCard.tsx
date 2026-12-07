@@ -229,11 +229,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       ) : (
         <>
         {(() => {
-          // מוצר רגיל במסלול שיש בו כרטיסייה פעילה לא מוצג בכלל: אי אפשר לקנות אותו עכשיו
+          // מוצר רגיל במסלול שיש בו כרטיסייה פעילה מוצג דהוי; לחיצה מסבירה למה אי אפשר לקנות אותו עכשיו
           const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
           const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
-          const list = inMode.filter((p) => p.session_id || !running[p.mode]);
-          const modes = (shopMode ? [shopMode] : (["studio", "zoom"] as const)).filter((m) => running[m] && shop.some((p) => p.available && p.mode === m));
+          const list = inMode;
+          const blockedBy = (p: ShopProduct) => (p.session_id ? null : running[p.mode]);
           return (
             <>
               {shopMode && (
@@ -242,19 +242,22 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                   <button type="button" className="text-btn" onClick={() => setShopMode(null)}>לכל המוצרים</button>
                 </p>
               )}
-              {modes.length > 0 && (
-                <p className="notice notice--info" style={{ margin: "0 0 8px" }}>
-                  יש לך כרטיסייה פעילה {modes.map((m) => `${shopMode ? "" : m === "zoom" ? "לזום " : "לסטודיו "}עד ${formatDate(running[m]!.valid_until)}`).join(" ו")}.
-                  {" "}כשתישאר כניסה אחת, נציע לחדש בהרשמה לשיעור.
-                </p>
-              )}
               {list.length === 0 ? (
-                modes.length === 0 && <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
+                <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
               ) : (
               <ul className="shop">
-                {list.map((p) => (
+                {list.map((p) => {
+                  const block = blockedBy(p);
+                  return (
                   <li key={p.id}>
-                    <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order}>
+                    <button type="button" className={`shop-item${block ? " shop-item--blocked" : ""}`} disabled={!!p.pending_order}
+                      onClick={() => block
+                        ? ask({
+                            title: "כבר יש לך כרטיסייה פעילה",
+                            message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. אפשר יהיה לרכוש חדשה כשתישאר בה כניסה אחת, ואז נציע את זה גם בהרשמה לשיעור.`,
+                            confirm: "הבנתי", info: true,
+                          })
+                        : setChoosing(p)}>
                       <span className="shop-text">
                         <span className="shop-name">{p.name}</span>
                         <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
@@ -263,7 +266,8 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                       <span className="shop-price">{formatMoney(p.price_ils)}</span>
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               )}
             </>

@@ -163,7 +163,7 @@ export const PeopleIcon = () =>
   icon(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.4.2 4.2 1.7 4.8 4.3" /></>);
 
 /* ---------- שאלת אישור נגישה (במקום confirm/prompt של הדפדפן) ---------- */
-type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string; /** שדה רשות: אפשר לאשר כשהוא ריק (מחזיר "") */ optional?: boolean };
+type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string; /** שדה רשות: אפשר לאשר כשהוא ריק (מחזיר "") */ optional?: boolean; /** הודעה בלבד: כפתור אחד, בלי "חזרה" */ info?: boolean };
 type AskFn = (o: AskOptions) => Promise<string | null>;
 const AskCtx = createContext<AskFn>(async () => null);
 export const useAsk = () => useContext(AskCtx);
@@ -190,7 +190,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
                   disabled={!!req?.input && !req.optional && value.trim().length < 2} onClick={() => close(req?.input ? value.trim() : "yes")}>
             {req?.confirm}
           </button>
-          <button type="button" className="btn btn--ghost" onClick={() => close(null)}>חזרה</button>
+          {!req?.info && <button type="button" className="btn btn--ghost" onClick={() => close(null)}>חזרה</button>}
         </div>
       </Sheet>
     </AskCtx.Provider>
@@ -256,9 +256,6 @@ export function SubPage(props: { open: boolean; title: string; onClose: () => vo
           <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <h1 ref={headRef} tabIndex={-1}>{props.title}</h1>
-        <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        </button>
       </div>
       {props.children}
     </div>

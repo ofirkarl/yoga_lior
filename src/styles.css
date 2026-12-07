@@ -1083,3 +1083,6 @@ strong, b { font-weight: 700; }
 /* כפתור אישור מחיקה: מלא, כדי שיהיה ברור שזו הלחיצה שמבצעת */
 .btn--danger.btn--solid { background: var(--danger, #a3261e); color: #fff; box-shadow: none; }
 .btn--danger.btn--solid:hover:not([disabled]) { background: color-mix(in srgb, var(--danger, #a3261e) 85%, #000); }
+
+/* מוצר שאי אפשר לקנות עכשיו (יש כרטיסייה פעילה באותו מסלול): דהוי, ולחיצה מסבירה */
+.shop-item--blocked .shop-text, .shop-item--blocked .shop-price { opacity: .45; }
