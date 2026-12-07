@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
     if (!cfg.online_payments) return reply(400, { error: "online_payments_off" });
     const { data, error } = await asCaller.rpc("create_order", { p_product: body.product_id });
     if (error) {
-      const code = ["product_unavailable", "once_per_user", "too_many_pending_orders", "not_allowed"].find((c) => error.message.includes(c));
+      const code = ["product_unavailable", "once_per_user", "too_many_pending_orders", "card_still_active", "not_allowed"].find((c) => error.message.includes(c));
       return reply(400, { error: code ?? "order_failed" });
     }
     order = data;

@@ -244,7 +244,7 @@ export const api = {
     return must(
       await supabase
         .from("entitlements")
-        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status, created_at")
+        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status, created_at, product_id, session_id")
         .order("valid_until", { ascending: false }),
     ) as Entitlement[];
   },

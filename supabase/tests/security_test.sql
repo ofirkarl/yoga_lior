@@ -232,7 +232,7 @@ reset role;
 -- ===== יצירת שיעורים מהמערכת השבועית =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.ok(admin_generate_sessions(current_date, current_date + 13) = 12, 'שבועיים של מערכת = 12 שיעורים');
+select t.ok(admin_generate_sessions(current_date + 1, current_date + 14) = 12, 'שבועיים של מערכת = 12 שיעורים (מחר והלאה, כדי ששיעור שכבר עבר היום לא ישנה את הספירה)');
 select t.ok(admin_generate_sessions(current_date, current_date + 13) = 0, 'הרצה חוזרת לא יוצרת כפילויות');
 select t.ok((select bool_and(to_char(cancel_deadline at time zone 'Asia/Jerusalem', 'HH24:MI') = '20:00')
              from class_sessions where title = 'מתחילים'), 'שיעור מתחילים (בוקר) נסגר לביטול ב-20:00 בערב שלפני');
@@ -508,6 +508,15 @@ reset role;
 -- רכישה מהאפליקציה
 -- ---------------------------------------------------------------------
 delete from net.requests;
+-- כרטיסייה אחת בכל פעם: לנועה יש כרטיסייה רצה בסטודיו
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000c1');
+select t.fails($q$select create_order((select id from products where name = 'ניסיון'))$q$, 'card_still_active', 'אי אפשר לקנות כרטיסייה כשיש כרטיסייה רצה');
+select t.fails($q$select running_card_until(auth.uid(), 'studio')$q$, 'permission denied', 'הבדיקה הפנימית לא חשופה למתאמנים');
+reset role;
+-- נשארה כניסה אחרונה: מותר לחדש
+update entitlements set entries_left = 1
+where user_id = '00000000-0000-0000-0000-0000000000c1' and status = 'active' and mode = 'studio' and session_id is null;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
 select t.ok((select available from shop_products() where name = 'ניסיון'), 'שיעור ניסיון זמין למי שעוד לא ניצל');
@@ -541,6 +550,7 @@ select t.as_user('00000000-0000-0000-0000-0000000000c1');
 select t.ok(not (select available from shop_products() where name = 'ניסיון'), 'אחרי הניצול, שיעור ניסיון כבר לא זמין');
 select t.fails($q$select create_order((select id from products where name = 'ניסיון'))$q$, 'once_per_user', 'אי אפשר להזמין ניסיון פעמיים');
 select (create_order((select id from products where name = 'זום 4'))).id as o2 \gset
+select t.ok(:'o2' is not null, 'כרטיסייה רצה בסטודיו לא חוסמת כרטיסיית זום');
 select cancel_order(:'o2');
 select t.ok((select status from orders where id = :'o2') = 'cancelled', 'מתאמן מבטל הזמנה שלו');
 select t.fails(format('select cancel_order(%L)', :'o2'), 'order_not_pending', 'אי אפשר לבטל פעמיים');
@@ -552,8 +562,9 @@ update settings set auto_cancel = true;
 select auto_cancel_sessions(); -- שיעורי הבדיקות הקודמות שמועדם עבר
 delete from net.requests where body->>'event' like 'class_%';
 insert into class_sessions (title, starts_at, duration_min, min_participants, max_participants, zoom_enabled, cancel_deadline)
-values ('אוטומטי', now() + interval '5 hours', 75, 3, 8, false, now()),
-       ('להשאיר', now() + interval '5 hours', 75, 3, 8, false, now()),
+-- שיעור ערב בעוד יומיים: מועד הביטול שלו בטוח בעתיד, בכל שעה שמריצים את הבדיקה
+values ('אוטומטי', ((current_date + 2) + time '18:30') at time zone 'Asia/Jerusalem', 75, 3, 8, false, now()),
+       ('להשאיר', ((current_date + 2) + time '18:30') at time zone 'Asia/Jerusalem', 75, 3, 8, false, now()),
        ('עתידי',  now() + interval '6 days',  75, 3, 8, false, now());
 select t.ok((select count(*) from class_sessions where title in ('אוטומטי', 'להשאיר') and cancel_deadline > now()) = 2, 'מועד הביטול של שיעור חדש עוד לא הגיע');
 

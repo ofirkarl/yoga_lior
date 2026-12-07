@@ -47,6 +47,9 @@ export interface Entitlement {
   valid_until: string;
   status: "active" | "used_up" | "expired" | "cancelled";
   created_at?: string;
+  product_id?: string | null;
+  /** כרטיס לסדנה מסוימת (לא כרטיסייה רגילה) */
+  session_id?: string | null;
 }
 
 export interface ShopProduct {

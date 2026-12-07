@@ -87,7 +87,7 @@ const mockOrders: Order[] = [
 ];
 
 const ents: Entitlement[] = [
-  { id: "e1", title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio", entries_total: 10, entries_left: 3,
+  { id: "e1", title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio", entries_total: 10, entries_left: scenario === "last" ? 1 : 3, product_id: "p4",
     valid_from: "2026-10-20", valid_until: new Date(Date.now() + 5 * DAY).toISOString().slice(0, 10), status: "active" },
   { id: "e2", title: "כרטיסיית זום 4 כניסות", mode: "zoom", entries_total: 4, entries_left: 3,
     valid_from: "2026-11-01", valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active" },

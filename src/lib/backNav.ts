@@ -13,6 +13,20 @@ let seq = 0;
 type NavState = { tab?: string; layer?: string } | null;
 const current = () => (history.state ?? null) as NavState;
 
+// "חזרה" שהאפליקציה עצמה הפעילה (שכבה שנסגרה) ועוד לא הסתיימה. שכבה שנפתחת באותו רגע
+// (למשל חלון חידוש מיד אחרי סגירת חלון ההרשמה) מחכה לה, אחרת ה"חזרה" הייתה סוגרת גם אותה.
+let backsInFlight = 0;
+const waiting: (() => void)[] = [];
+window.addEventListener("popstate", () => {
+  if (backsInFlight === 0) return;
+  backsInFlight--;
+  if (backsInFlight === 0) waiting.splice(0).forEach((f) => f());
+});
+function goBack() {
+  backsInFlight++;
+  history.back();
+}
+
 /** שכבה פתוחה כל עוד open אמת. "חזרה" קורא ל-close. */
 export function useBackLayer(open: boolean, close: () => void) {
   const closeRef = useRef(close);
@@ -21,8 +35,7 @@ export function useBackLayer(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const id = `l${++seq}`;
-    stack.push(id);
-    history.pushState({ ...(current() ?? {}), layer: id }, "");
+    let started = false;
     let popped = false;
 
     const onPop = () => {
@@ -32,14 +45,26 @@ export function useBackLayer(open: boolean, close: () => void) {
       stack.pop();
       closeRef.current();
     };
-    window.addEventListener("popstate", onPop);
+    const start = () => {
+      started = true;
+      stack.push(id);
+      history.pushState({ ...(current() ?? {}), layer: id }, "");
+      window.addEventListener("popstate", onPop);
+    };
+    if (backsInFlight > 0) waiting.push(start);
+    else start();
 
     return () => {
+      if (!started) {
+        const w = waiting.indexOf(start);
+        if (w >= 0) waiting.splice(w, 1);
+        return;
+      }
       window.removeEventListener("popstate", onPop);
       if (popped) return;
       const i = stack.indexOf(id);
       if (i >= 0) stack.splice(i, 1);
-      if (current()?.layer === id) history.back();
+      if (current()?.layer === id) goBack();
     };
   }, [open]);
 }

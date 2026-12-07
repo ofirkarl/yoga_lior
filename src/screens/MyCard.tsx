@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatDay, formatMoney, formatTime, greetingText } from "../lib/format";
 import type { Entitlement, Order, Profile, ShopProduct } from "../lib/types";
+import { runningCard } from "../lib/cards";
 import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
 import { Field, Loading, Sheet, useAsk, useToast } from "../components/ui";
@@ -283,20 +284,28 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       {shop === null ? null : shop.length === 0 ? (
         <p className="quiet">אין כרגע מוצרים לרכישה באפליקציה.</p>
       ) : (
+        <>
+        {runningCard(ents ?? [], "studio") && (
+          <p className="quiet" style={{ margin: "0 4px 8px" }}>יש לך כרטיסייה פעילה. אפשר לחדש כשנשארת בה כניסה אחת, ואז נציע את זה גם בהרשמה לשיעור.</p>
+        )}
         <ul className="shop">
-          {shop.filter((p) => p.available).map((p) => (
+          {shop.filter((p) => p.available).map((p) => {
+            const running = p.session_id ? null : runningCard(ents ?? [], p.mode);
+            return (
             <li key={p.id}>
-              <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order}>
+              <button type="button" className="shop-item" onClick={() => setChoosing(p)} disabled={!!p.pending_order || !!running}>
                 <span className="shop-text">
                   <span className="shop-name">{p.name}</span>
-                  <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
+                  <span className="shop-detail">{running ? `יש כרטיסייה פעילה עד ${formatDate(running.valid_until)}` : p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
                   {p.description && <span className="shop-detail">{p.description}</span>}
                 </span>
                 <span className="shop-price">{formatMoney(p.price_ils)}</span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
+        </>
       )}
 
       {(past.length > 0 || history.length > 0) && (

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
 import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
-import type { AttendMode, ScheduleItem } from "../lib/types";
+import type { AttendMode, Entitlement, ScheduleItem } from "../lib/types";
+import { lastEntryCard } from "../lib/cards";
+import { RenewSheet } from "../components/RenewSheet";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
 
@@ -34,6 +36,9 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   const [actionError, setActionError] = useState<string | null>(null);
   const [needsCard, setNeedsCard] = useState(false);
   const [autoEnroll, setAutoEnroll] = useState(false);
+  // הכניסה האחרונה: נבדק כשנפתח אישור ההרשמה, ואחרי ההרשמה מוצע חידוש
+  const [lastCard, setLastCard] = useState<Entitlement | null>(null);
+  const [renewCard, setRenewCard] = useState<Entitlement | null>(null);
   const [week, setWeek] = useState(0);
   const [note, setNote] = useState<string | null>(null);
 
@@ -95,6 +100,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     try {
       if (pending.action === "book") {
         const res = await api.bookClass(pending.item.session_id, pending.mode, autoEnroll);
+        if (res.status === "booked" && lastCard) setRenewCard(lastCard);
         toast(
           res.status === "waitlist"
             ? autoEnroll
@@ -129,7 +135,13 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   }
 
   const rel = (k: string) => (k === today ? "היום" : k === addDays(today, 1) ? "מחר" : null);
-  const book = (it: ScheduleItem, mode: AttendMode) => { setActionError(null); setNeedsCard(false); setAutoEnroll(false); setPending({ item: it, action: "book", mode }); };
+  const book = (it: ScheduleItem, mode: AttendMode) => {
+    setActionError(null); setNeedsCard(false); setAutoEnroll(false); setLastCard(null);
+    setPending({ item: it, action: "book", mode });
+    if (it.kind !== "workshop") {
+      api.getMyEntitlements().then((ents) => setLastCard(lastEntryCard(ents, mode))).catch(() => {});
+    }
+  };
 
   return (
     <main id="main" className="page page--schedule">
@@ -212,6 +224,9 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
         }
       >
         {pending && <ConfirmBody pending={pending} />}
+        {pending?.action === "book" && lastCard && !(pending.mode === "studio" && isFull(pending.item)) && (
+          <p className="notice notice--info" style={{ marginTop: ".75rem" }}>זו הכניסה האחרונה בכרטיסייה. אחרי ההרשמה אפשר יהיה לחדש אותה.</p>
+        )}
         {pending?.action === "book" && pending.mode === "studio" && isFull(pending.item) && (
           <label className="checkbox-line" style={{ marginTop: ".75rem" }}>
             <input type="checkbox" checked={autoEnroll} onChange={(e) => setAutoEnroll(e.target.checked)} />
@@ -251,6 +266,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
           </button>
         </div>
       </Sheet>
+      <RenewSheet card={renewCard} onClose={() => setRenewCard(null)} onOther={() => onBuy?.()} />
     </main>
   );
 }
