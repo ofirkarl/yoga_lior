@@ -1117,8 +1117,8 @@ strong, b { font-weight: 700; }
 .ws-spot-days { list-style: none; margin: 0 0 6px; padding: 0; font-weight: 500; }
 .ws-spot-full { color: var(--ws-ink); }
 .ws-spot-dur { font-weight: 400; color: var(--muted); white-space: nowrap; }
-.ws-spot-desc { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
-.ws-spot-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ws-spot-desc { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.ws-spot-foot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 12px; text-align: center; }
 .ws-spot-meta { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sec); }
 .ws-spot-left { font-size: var(--t-meta); color: var(--ws-ink); font-weight: 500; }
 
@@ -1134,15 +1134,33 @@ strong, b { font-weight: 700; }
 .ws-pick-set legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .ws-pick-set ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ws-opt {
-  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 14px; cursor: pointer;
-  background: var(--surface); border: 2px solid transparent; border-radius: 10px; border-bottom: 3px solid var(--ws-line);
+  display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px; cursor: pointer;
+  background: var(--surface); border: 2px solid transparent; border-radius: 10px; box-shadow: inset 0 -3px 0 #ead2c1;
 }
 .ws-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cork); }
 .ws-opt.is-on { border-color: var(--cork); }
 .ws-opt.is-off { opacity: .55; cursor: default; }
 .ws-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ws-opt-name, .ws-opt-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-opt-name { font-weight: 700; }
-.ws-opt-detail { font-size: var(--t-sec); color: var(--muted); }
-.ws-opt-price { flex: none; font-weight: 700; }
+.ws-opt-detail { font-size: var(--t-sec); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ws-opt-price { flex: none; min-width: 4.5em; text-align: end; font-weight: 700; white-space: nowrap; }
+.ws-pick-note { margin: -4px 0 8px; }
+.ws-sum { margin: 0 0 12px; }
+.ws-sum .ws-days { background: var(--bg, #f7efe6); }
 .ws-pick .btn { margin-top: 16px; }
 .nowrap { white-space: nowrap; }
+
+/* פרטי סדנה: טבלת ימים ותיבות מחיר, משותפים לבאנר, לחלון הרכישה ולסיכום */
+.ws-days { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 8px; }
+.ws-days > li { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; white-space: nowrap; }
+.ws-days > li + li { border-top: 1px solid #ead2c1; }
+.ws-days-date { flex: 1; min-width: 0; color: var(--muted); }
+.ws-days-date strong { color: var(--ink); font-weight: 700; margin-inline-end: 4px; }
+.ws-days-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-days-full { font-size: var(--t-meta); font-weight: 700; color: var(--ws-ink); }
+.ws-days-note { margin: 6px 2px 0; font-size: var(--t-sec); color: var(--muted); }
+.ws-prices { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 8px; margin: 12px 0 0; }
+.ws-prices > div { background: var(--surface); border-radius: 8px; padding: 8px 12px; text-align: center; }
+.ws-prices dt { font-size: var(--t-meta); color: var(--muted); }
+.ws-prices dd { margin: 2px 0 0; font-size: 1.125rem; font-weight: 700; white-space: nowrap; }

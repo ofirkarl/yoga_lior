@@ -9,6 +9,11 @@ const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric",
 
 export const formatDay = (iso: string) => dayFmt.format(new Date(iso));
 export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
+const ddmmFmt = new Intl.DateTimeFormat("he-IL", { timeZone: TZ, day: "numeric", month: "numeric" });
+/** "שישי" (בלי "יום") */
+export const formatWeekday = (iso: string) => shortDayFmt.format(new Date(iso)).replace(/^יום\s+/, "");
+/** "18.12" */
+export const formatDdMm = (iso: string) => ddmmFmt.format(new Date(iso));
 /** "15:00–17:30": שעת התחלה ושעת סיום */
 // בבידוד משמאל לימין, כדי שבעברית יוצג "15:00–17:30" ולא הפוך
 export const formatTimeRange = (iso: string, durationMin: number) =>

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatDuration, formatMoney, formatTime, formatTimeRange } from "../lib/format";
+import { dayKey, formatDay, formatDeadline, formatDuration, formatTime, formatTimeRange } from "../lib/format";
 import type { AttendMode, BuyTarget, Entitlement, OpenWorkshop, ScheduleItem } from "../lib/types";
 import { lastEntryCard } from "../lib/cards";
 import { RenewSheet } from "../components/RenewSheet";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
+import { WsDays, WsPrices } from "../components/WorkshopInfo";
 
 const DAYS_AHEAD = 30; // אפשר להירשם עד חודש מראש
 
@@ -428,42 +429,28 @@ function RoomCard({ item: it, focus, onBook, onBuyTicket, onCancel, onChanged }:
   );
 }
 
-const wsDayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jerusalem" });
 
 /** באנר בולט לסדנה פתוחה, בראש לוח השיעורים בכל השבועות */
 function WorkshopSpotlight({ w, onBuy }: { w: OpenWorkshop; onBuy: () => void }) {
   const left = Math.max(...w.days.map((d) => d.places_left));
   const allMine = w.mine >= w.days.length;
   const titleId = `ws-${w.id}`;
-  const price = w.days.length > 1 && w.price_both != null
-    ? `${formatMoney(w.price_day)} ליום · ${formatMoney(w.price_both)} לשני הימים`
-    : formatMoney(w.price_day);
   return (
     <section className="ws-spot" aria-labelledby={titleId}>
       <p className="ws-spot-label">סדנה</p>
       <h2 className="ws-spot-title" id={titleId}>{w.title}</h2>
-      <ul className="ws-spot-days">
-        {w.days.map((d) => (
-          <li key={d.session_id}>
-            {wsDayFmt.format(new Date(d.starts_at))}, <span className="nowrap">{formatTimeRange(d.starts_at, d.duration_min)}</span>
-            <span className="ws-spot-dur"> ({formatDuration(d.duration_min)})</span>
-            {d.places_left === 0 ? <span className="ws-spot-full"> · אזל</span> : null}
-          </li>
-        ))}
-      </ul>
       {w.description && <p className="ws-spot-desc">{w.description}</p>}
+      <WsDays days={w.days} />
+      {!allMine && left > 0 && <WsPrices day={w.price_day} both={w.days.length > 1 ? w.price_both : null} />}
       <div className="ws-spot-foot">
         {allMine ? (
           <span className="tag tag--mine">ההשתתפות שלך שמורה ✓</span>
         ) : left === 0 ? (
-          <span className="ws-spot-meta">כל המקומות נתפסו. ניתן להצטרף לרשימת ההמתנה בלוח.</span>
+          <span className="ws-spot-left">כל המקומות נתפסו. ניתן להצטרף לרשימת ההמתנה בלוח.</span>
         ) : (
           <>
-            <span className="ws-spot-meta">
-              <strong>{price}</strong>
-              <span className="ws-spot-left">{left === 1 ? "נותר מקום אחד אחרון" : left <= 3 ? `נותרו ${left} מקומות בלבד` : `נותרו ${left} מקומות`}</span>
-            </span>
-            <button type="button" className="btn btn--primary btn--sm" onClick={onBuy}>
+            <span className="ws-spot-left">{left === 1 ? "נותר מקום אחד אחרון" : left <= 3 ? `נותרו ${left} מקומות בלבד` : `נותרו ${left} מקומות`}</span>
+            <button type="button" className="btn btn--primary btn--block" onClick={onBuy}>
               לפרטים ולרכישה<span className="visually-hidden"> של {w.title}</span>
             </button>
           </>

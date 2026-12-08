@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDate, formatDay, formatDuration, formatMoney, formatTime, formatTimeRange, greetingText } from "../lib/format";
+import { dayKey, formatDate, formatDdMm, formatDuration, formatMoney, formatTime, formatTimeRange, formatWeekday, greetingText } from "../lib/format";
+import { WsDays, type WsDay } from "../components/WorkshopInfo";
 import type { AttendMode, Entitlement, OpenWorkshop, Order, Profile, ShopProduct } from "../lib/types";
 import { runningCard } from "../lib/cards";
 import { InstallHelpButton } from "../components/InstallGuide";
@@ -10,53 +11,51 @@ import { Collapse, Field, Loading, Sheet, SubPage, useAsk, useToast } from "../c
 import { takeReturnParam } from "../lib/returnParams";
 import { WORKSHOP_TERMS } from "../lib/workshop";
 
-/** "15:00–17:30 בכל יום", או השעות של כל יום כשהן שונות */
-function bothText(w: OpenWorkshop | null): string {
-  const days = w?.days ?? [];
-  if (days.length === 0) return "כרטיס לשני ימי הסדנה";
-  const ranges = days.map((d) => formatTimeRange(d.starts_at, d.duration_min));
-  return new Set(ranges).size === 1 && new Set(days.map((d) => d.duration_min)).size === 1
-    ? `${ranges[0]} בכל יום`
-    : ranges.join(" וגם ");
-}
-
 const isWorkshopProduct = (p: ShopProduct) => !!(p.session_id || p.workshop_id);
 
-/** רכישת כרטיס לסדנה: בוחרים יום אחד (איזה) או את שני הימים. בלי קשר לכרטיסייה */
+/** ימי הסדנה של כרטיס: יום אחד, או כל הימים לכרטיס "שני הימים" */
+function ticketDays(p: ShopProduct, w: OpenWorkshop | null): WsDay[] {
+  if (w) {
+    const days = p.entries === 2 ? w.days : w.days.filter((d) => d.session_id === p.session_id);
+    if (days.length) return days;
+  }
+  return p.session_starts_at ? [{ starts_at: p.session_starts_at, duration_min: 0 }] : [];
+}
+
+/** רכישת כרטיס לסדנה: בוחרים יום אחד (איזה) או את שני הימים. בלי קשר לכרטיסייה.
+ *  כל האפשרויות באותו מבנה ובאותו גובה: שם בשורה אחת, שעות בשורה אחת, מחיר בצד */
 function WorkshopPick({ products, workshop, onPick }: {
   products: ShopProduct[]; workshop: OpenWorkshop | null; onPick: (p: ShopProduct) => void;
 }) {
   const open = products.filter((p) => !p.sold_out && !p.pending_order);
   const [sel, setSel] = useState<string | null>(open.length === 1 ? open[0].id : null);
   const title = workshop?.title ?? products[0]?.name.split(",")[0] ?? "סדנה";
-  const dayOf = (sid?: string | null) => workshop?.days.find((d) => d.session_id === sid);
-  const dayText = (sid?: string | null, at?: string | null) => {
-    const d = dayOf(sid);
-    if (d) return { when: formatDay(d.starts_at), time: `${formatTimeRange(d.starts_at, d.duration_min)} · ${formatDuration(d.duration_min)}` };
-    return at ? { when: formatDay(at), time: formatTime(at) } : { when: "", time: "" };
-  };
-  // ימים לפי הסדר, ושני הימים בסוף
   const days = products.filter((p) => p.entries !== 2)
     .sort((a, b) => (a.session_starts_at ?? "").localeCompare(b.session_starts_at ?? ""));
   const both = products.find((p) => p.entries === 2);
   const multi = days.length > 1 || !!both;
   const chosen = products.find((p) => p.id === sel) ?? null;
+  const allDays = workshop?.days ?? [];
+  const sameLen = allDays.length > 0 && allDays.every((d) => d.duration_min === allDays[0].duration_min);
 
-  const option = (p: ShopProduct, label: string, detail: ReactNode) => {
+  const timeOf = (d?: WsDay) => (d ? (d.duration_min ? formatTimeRange(d.starts_at, d.duration_min) : formatTime(d.starts_at)) : "");
+  const option = (p: ShopProduct, label: string, detail: string) => {
     const off = !!p.sold_out || !!p.pending_order;
     return (
       <li key={p.id}>
         <label className={`ws-opt${sel === p.id ? " is-on" : ""}${off ? " is-off" : ""}`}>
-          <input type="radio" name="ws-pick" value={p.id} checked={sel === p.id} disabled={off} onChange={() => setSel(p.id)} />
+          <input type="radio" name={`ws-pick-${title}`} value={p.id} checked={sel === p.id} disabled={off} onChange={() => setSel(p.id)} />
           <span className="ws-opt-text">
             <span className="ws-opt-name">{label}</span>
-            <span className="ws-opt-detail">{p.sold_out ? "אזל" : p.pending_order ? "קיימת הזמנה הממתינה לתשלום, ראו למטה" : detail}</span>
+            <span className="ws-opt-detail">{p.sold_out ? "אזל" : p.pending_order ? "ממתינה לתשלום, ראו למטה" : detail}</span>
           </span>
           <span className="ws-opt-price">{formatMoney(p.price_ils)}</span>
         </label>
       </li>
     );
   };
+  const bothDays = both ? ticketDays(both, workshop) : [];
+  const ranges = [...new Set(bothDays.map(timeOf))];
 
   return (
     <section className="ws-pick" aria-labelledby={`wp-${title}`}>
@@ -65,9 +64,14 @@ function WorkshopPick({ products, workshop, onPick }: {
       {workshop?.description && <p className="ws-spot-desc">{workshop.description}</p>}
       <fieldset className="ws-pick-set">
         <legend>{multi ? "באיזה יום להשתתף?" : "הכרטיס"}</legend>
+        {sameLen && <p className="ws-days-note ws-pick-note">{allDays.length > 1 ? "כל מפגש" : "משך המפגש"}: {formatDuration(allDays[0].duration_min)}</p>}
         <ul>
-          {days.map((p) => { const t = dayText(p.session_id, p.session_starts_at); return option(p, t.when, t.time); })}
-          {both && option(both, "שני הימים", bothText(workshop))}
+          {days.map((p) => {
+            const d = ticketDays(p, workshop)[0];
+            return option(p, d ? `${formatWeekday(d.starts_at)} ${formatDdMm(d.starts_at)}` : p.name, timeOf(d));
+          })}
+          {both && option(both, "שני הימים",
+            `${bothDays.map((d) => formatWeekday(d.starts_at)).join(" ו")}${ranges.length === 1 && ranges[0] ? ` · ${ranges[0]}` : ""}`)}
         </ul>
       </fieldset>
       <button type="button" className="btn btn--primary btn--block" disabled={!chosen}
@@ -89,8 +93,8 @@ function validityText(days: number): string {
 
 function productDetail(p: ShopProduct): string {
   if (p.session_starts_at) {
-    const when = `${formatDay(p.session_starts_at)}, ${formatTime(p.session_starts_at)}`;
-    return p.entries === 2 ? `כרטיס לשני ימי הסדנה, החל מ${when}` : `כרטיס ל${when}`;
+    const when = `${formatWeekday(p.session_starts_at)} ${formatDdMm(p.session_starts_at)}, ${formatTime(p.session_starts_at)}`;
+    return p.entries === 2 ? `שני הימים, מ${when}` : when;
   }
   const entries = p.entries === null ? "ללא הגבלת כניסות" : p.entries === 1 ? "כניסה אחת" : `${p.entries} כניסות`;
   return `${entries}${p.mode === "zoom" ? " בזום" : ""}, בתוקף ${validityText(p.validity_days)}`;
@@ -140,9 +144,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   });
   // המסלול שבשבילו הגיעו לרכישה: גם ב"כל המוצרים" המוצרים שלו ראשונים
   const [openWs, setOpenWs] = useState<OpenWorkshop[] | null>(null);
-  useEffect(() => {
-    if (shopMode === "workshop") api.getOpenWorkshops().then(setOpenWs).catch(() => setOpenWs([]));
-  }, [shopMode]);
+  useEffect(() => { api.getOpenWorkshops().then(setOpenWs).catch(() => setOpenWs([])); }, [refreshKey]);
   const [preferMode] = useState<AttendMode | null>(shopMode === "workshop" ? null : shopMode);
   // חזרה מדף התשלום: מחכים לאישור ממורנינג (בדרך כלל כמה שניות)
   const [returned] = useState(() => {
@@ -371,7 +373,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                       <span className="shop-text">
                         <span className="shop-name">{p.name}</span>
                         <span className="shop-detail">{p.pending_order ? "קיימת הזמנה הממתינה לתשלום" : soldOut ? "אזל" : productDetail(p)}</span>
-                        {p.description && <span className="shop-detail">{p.description}</span>}
+                        {p.description && !isWorkshopProduct(p) && <span className="shop-detail">{p.description}</span>}
                       </span>
                       <span className="shop-price">{formatMoney(p.price_ils)}</span>
                     </button>
@@ -535,8 +537,11 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           <>
             <div className="confirm-head">
               <p className="confirm-title">{choosing.name}</p>
-              <p className="confirm-when">{productDetail(choosing)}</p>
+              {!isWorkshopProduct(choosing) && <p className="confirm-when">{productDetail(choosing)}</p>}
             </div>
+            {isWorkshopProduct(choosing) && (
+              <div className="ws-sum"><WsDays days={ticketDays(choosing, openWs?.find((w) => w.id === choosing.workshop_id) ?? null)} /></div>
+            )}
             {isWorkshopProduct(choosing) && (
               <p className="quiet">ההרשמה לסדנה תושלם אוטומטית עם אישור התשלום. {WORKSHOP_TERMS}</p>
             )}
