@@ -199,8 +199,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .meter > span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
 
 /* ---------- שבוע ---------- */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.week-nav .btn { min-width: var(--tap); padding-inline: 16px; }
 .week-label { font-weight: 500; text-align: center; flex: 1; }
 
 /* ---------- סרגל תחתון ---------- */
@@ -771,14 +769,24 @@ strong, b { font-weight: 700; }
 .balance-n { font-size: var(--t-meta); font-weight: 500; line-height: 1.2; color: inherit; }
 .balance-chip.is-empty { background: var(--warn-bg); color: var(--ink); box-shadow: inset 0 -4px 0 var(--floor); }
 
-/* מעבר בין שבועות */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
-.week-range { font-size: var(--t-sec); color: var(--muted); text-align: center; }
+/* מעבר בין שבועות: סרגל אחד. הכפתורים בצדדים, הטווח והנקודות באמצע */
+.week-nav {
+  display: flex; align-items: center; gap: 4px; margin: 0 0 16px; padding: 4px;
+  background: var(--surface); border-radius: 10px; border-bottom: 4px solid var(--floor);
+}
+.week-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.week-range { font-size: var(--t-body); font-weight: 700; color: var(--ink); text-align: center; white-space: nowrap; }
+.week-dots { display: flex; gap: 6px; }
+.week-dots > span { width: 6px; height: 6px; border-radius: 50%; background: var(--floor); transition: width .2s, background-color .2s; }
+.week-dots > span.is-on { width: 18px; border-radius: 3px; background: var(--strap); }
 .week-btn {
-  min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--surface);
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 48px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--strap-soft);
   font: inherit; font-size: var(--t-sec); font-weight: 500; color: var(--strap-deep); cursor: pointer;
 }
+.week-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--strap) 22%, var(--surface)); }
 .week-btn:disabled { background: none; color: var(--faint); cursor: default; }
+@media (prefers-reduced-motion: reduce) { .week-dots > span { transition: none; } }
 
 /* השבוע: קו ימים (מעיצוב 9) ועליו השיעורים */
 .week { list-style: none; margin: 0; padding: 0 20px 0 0; position: relative; }
@@ -814,17 +822,15 @@ strong, b { font-weight: 700; }
 .fold.is-booked .fold-state { color: var(--strap-deep); }
 .fold.is-cancelled .fold-time, .fold.is-cancelled .fold-title { color: var(--muted); text-decoration: line-through; }
 
-/* השיעור הבא: בפוקוס, בירוק הרצועה */
-.fold.is-focus { background: var(--strap); color: #fff; border-bottom-color: var(--strap-deep); padding: 20px 16px; }
-.fold.is-focus .fold-time { font-size: 1.625rem; width: 76px; }
+/* השיעור הבא: בפוקוס, במרווה רכה עם פס בצד */
+.fold.is-focus {
+  background: var(--strap-soft); border-inline-start: 4px solid var(--strap);
+  border-bottom-color: color-mix(in srgb, var(--strap) 30%, var(--strap-soft)); padding: 18px 16px;
+}
+.fold.is-focus .fold-time { font-size: 1.5rem; width: 72px; color: var(--strap-deep); }
 .fold.is-focus .fold-title { font-size: 1.125rem; }
-.fold.is-focus .fold-meta, .fold.is-focus .fold-note { color: var(--strap-soft); }
-.fold.is-focus .fold-state { color: #fff; }
-.fold.is-focus .text-btn { color: #fff; }
-.fold.is-focus .fold-btn.is-quiet { background: var(--strap-soft); }
-.fold.is-focus .fold-note { padding-inline-start: 88px; }
-.fold.is-focus .fold-zoom { margin-inline-start: 88px; }
-.fold.is-focus :focus-visible { outline-color: #fff; }
+.fold.is-focus .fold-note { padding-inline-start: 84px; }
+.fold.is-focus .fold-zoom { margin-inline-start: 84px; }
 
 /* סרגל הלשוניות: בהיר, עם קו דק. הלשונית הפעילה בירוק */
 .tabbar { background: var(--surface); border-radius: 0; border-top: 1px solid var(--line); box-shadow: none; }
@@ -951,7 +957,6 @@ strong, b { font-weight: 700; }
 .btn--danger:hover:not([disabled]) { background: color-mix(in srgb, var(--danger, #a3261e) 22%, var(--surface)); }
 .btn--google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775, inset 0 -3px 0 #d7d2c8; }
 .icon-btn { border: 0; background: var(--floor); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink) 18%, var(--floor)); }
-.week-btn { box-shadow: inset 0 -3px 0 var(--floor); }
 .settings-btn {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px;
   background: var(--strap); color: #fff; font: inherit; font-weight: 500; cursor: pointer;

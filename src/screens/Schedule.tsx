@@ -102,9 +102,17 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     [items],
   );
   const weekTitle = week === 0 ? "השיעורים השבוע" : week === 1 ? "השיעורים בשבוע הבא" : "השיעורים בהמשך";
-  const weekRange = weeks[week]?.length
-    ? `${rangeDay.format(new Date(`${weeks[week][0]}T12:00:00Z`))} עד ${rangeDay.format(new Date(`${weeks[week][weeks[week].length - 1]}T12:00:00Z`))}`
-    : "";
+  // טווח קצר: "8–12 בדצמבר", ובין חודשים "29 בדצמבר – 2 בינואר"
+  const weekRange = (() => {
+    const days = weeks[week];
+    if (!days?.length) return "";
+    const a = new Date(`${days[0]}T12:00:00Z`);
+    const b = new Date(`${days[days.length - 1]}T12:00:00Z`);
+    if (days.length === 1) return rangeDay.format(a);
+    return a.getUTCMonth() === b.getUTCMonth()
+      ? `${a.getUTCDate()}–${rangeDay.format(b)}`
+      : `${rangeDay.format(a)} – ${rangeDay.format(b)}`;
+  })();
 
   async function confirm() {
     if (!pending) return;
@@ -183,13 +191,21 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
 
       {workshops.map((w) => <WorkshopSpotlight key={w.id} w={w} onBuy={() => onBuy?.({ workshop: w.id })} />)}
 
+      {/* סרגל שבועות אחד: "הבא" מימין עם חץ ימינה, "הקודם" משמאל עם חץ שמאלה, והטווח באמצע */}
       <nav className="week-nav" aria-label="מעבר בין שבועות">
-        <button type="button" className="week-btn" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
-          <span aria-hidden="true">›</span> הקודם
+        <button type="button" className="week-btn week-btn--next" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1}>
+          <Arrow dir="right" /> הבא
         </button>
-        <span className="week-range">{weekRange}</span>
-        <button type="button" className="week-btn" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1}>
-          הבא <span aria-hidden="true">‹</span>
+        <div className="week-mid">
+          <span className="week-range" aria-live="polite">{weekRange}</span>
+          {weeks.length > 1 && (
+            <span className="week-dots" aria-label={`שבוע ${week + 1} מתוך ${weeks.length}`}>
+              {weeks.map((_, i) => <span key={i} className={i === week ? "is-on" : undefined} />)}
+            </span>
+          )}
+        </div>
+        <button type="button" className="week-btn week-btn--prev" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
+          הקודם <Arrow dir="left" />
         </button>
       </nav>
 
@@ -452,5 +468,14 @@ function WorkshopSpotlight({ w, onBuy }: { w: OpenWorkshop; onBuy: () => void })
         )}
       </div>
     </section>
+  );
+}
+
+/** חץ קבוע לכיוון (SVG, כדי שלא יתהפך בטקסט מימין לשמאל) */
+function Arrow({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {dir === "right" ? <path d="M5 12h14M13 6l6 6-6 6" /> : <path d="M19 12H5M11 6l-6 6 6 6" />}
+    </svg>
   );
 }
