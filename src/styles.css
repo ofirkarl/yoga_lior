@@ -1190,3 +1190,14 @@ strong, b { font-weight: 700; }
 .ws-prices > div { background: var(--surface); border-radius: 8px; padding: 8px 12px; text-align: center; }
 .ws-prices dt { font-size: var(--t-meta); color: var(--muted); }
 .ws-prices dd { margin: 2px 0 0; font-size: 1.125rem; font-weight: 700; white-space: nowrap; }
+
+/* מעבר בין שבועות בהחלקה: שני העמודים באותו תא, העליון זז והתחתון נחשף */
+.week-stage { display: grid; touch-action: pan-y; overflow-x: clip; }
+.week-page { grid-area: 1 / 1; min-width: 0; }
+.week-page--top { position: relative; z-index: 1; background: var(--bg); }
+.week-stage.is-moving { user-select: none; -webkit-user-select: none; }
+.week-stage.is-moving .week-page--top { box-shadow: 0 0 24px rgba(43, 42, 38, .12); border-radius: 10px; }
+.week-page--top.is-anim { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.week-page--under { transform: scale(calc(.96 + .04 * var(--p, 0))); opacity: calc(.55 + .45 * var(--p, 0)); transform-origin: 50% 0; }
+.week-stage:has(.week-page--top.is-anim) .week-page--under { transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s ease; }
+@media (prefers-reduced-motion: reduce) { .week-page--top.is-anim, .week-page--under { transition: none !important; } }

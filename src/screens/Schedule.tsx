@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type TransitionEvent } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
 import { dayKey, formatDay, formatDdMm, formatDeadline, formatTime, formatWeekday } from "../lib/format";
@@ -97,7 +97,74 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     return map;
   }, [items]);
 
-  const weekDays = (weeks[week] ?? []).filter((k) => byDay.has(k));
+  const daysOf = (i: number) => (weeks[i] ?? []).filter((k) => byDay.has(k));
+
+  // מעבר בין שבועות בהחלקה: השבוע הנוכחי זז עם האצבע, והשבוע הסמוך כבר נראה מתחתיו.
+  // החלקה שמאלה: השבוע הבא; ימינה: הקודם. גם "הבא" ו"הקודם" עוברים באותה הנפשה.
+  const [dx, setDx] = useState(0);
+  const [anim, setAnim] = useState(false);
+  const [under, setUnder] = useState<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const target = useRef<number | null>(null);
+  const gesture = useRef<{ x: number; y: number; lock: "h" | null; lastX: number; lastT: number; v: number } | null>(null);
+  const swallowClick = useRef(false);
+  const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const exists = (i: number) => i >= 0 && i < weeks.length;
+
+  const goWeek = (to: number) => {
+    if (!exists(to) || anim) return;
+    if (reduceMotion()) { setWeek(to); return; }
+    const w = stageRef.current?.offsetWidth ?? 360;
+    target.current = to;
+    setUnder(to);
+    setAnim(true);
+    setDx(to > week ? -w : w);
+  };
+  const snapBack = () => { target.current = null; setAnim(true); setDx(0); };
+  const onSlideEnd = (e: TransitionEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
+    if (target.current !== null) setWeek(target.current);
+    target.current = null;
+    setAnim(false); setDx(0); setUnder(null);
+  };
+  const onDown = (e: RPointerEvent) => {
+    swallowClick.current = false; // לחיצה רגילה אחרי החלקה קודמת לא נבלעת
+    if (anim || (e.pointerType === "mouse" && e.button !== 0)) return;
+    gesture.current = { x: e.clientX, y: e.clientY, lock: null, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+  };
+  const onMove = (e: RPointerEvent) => {
+    const g = gesture.current;
+    if (!g) return;
+    const mx = e.clientX - g.x, my = e.clientY - g.y;
+    if (!g.lock) {
+      if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+      if (Math.abs(mx) < Math.abs(my) * 1.2) { gesture.current = null; return; } // גלילה רגילה למטה ולמעלה
+      g.lock = "h";
+      stageRef.current?.setPointerCapture(e.pointerId);
+      window.getSelection()?.removeAllRanges();
+    }
+    const dt = e.timeStamp - g.lastT;
+    if (dt > 0) g.v = (e.clientX - g.lastX) / dt;
+    g.lastX = e.clientX; g.lastT = e.timeStamp;
+    const to = mx < 0 ? week + 1 : week - 1;
+    setUnder(exists(to) ? to : null);
+    setAnim(false);
+    setDx(exists(to) ? mx : mx * 0.25); // בקצה: התנגדות קלה, בלי עמוד מתחת
+  };
+  const onUp = (e: RPointerEvent) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g?.lock) return;
+    swallowClick.current = true;
+    const mx = e.clientX - g.x;
+    const w = stageRef.current?.offsetWidth ?? 360;
+    const to = mx < 0 ? week + 1 : week - 1;
+    if (exists(to) && (Math.abs(mx) > w * 0.25 || (Math.abs(g.v) > 0.5 && Math.sign(g.v) === Math.sign(mx)))) {
+      target.current = to; setAnim(true); setDx(mx < 0 ? -w : w);
+    } else snapBack();
+  };
+  const onCancel = () => { if (gesture.current?.lock) snapBack(); gesture.current = null; };
+  const progress = Math.min(1, Math.abs(dx) / (stageRef.current?.offsetWidth || 360));
   // השיעור הבא שעוד לא התחיל מקבל את הפוקוס
   const focusId = useMemo(
     () => (items ?? []).find((it) => it.status !== "cancelled" && new Date(it.starts_at).getTime() > Date.now())?.session_id ?? null,
@@ -167,6 +234,37 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     }
   };
 
+  const renderWeek = (i: number) => {
+    const days = daysOf(i);
+    if (days.length === 0) return (!loadError && <p className="empty">{(items ?? []).length === 0 ? "אין שיעורים פתוחים בחודש הקרוב." : "אין שיעורים בשבוע הזה."}</p>) || null;
+    return (
+      <ol className="week">
+          {days.map((k) => {
+            const d = new Date(`${k}T12:00:00Z`);
+            return (
+              <li key={k} className={`week-day${k === today ? " is-today" : ""}`}>
+                <h2 className="week-day-name">
+                  {rel(k) ?? stripWeekday.format(d)}
+                  <span className="week-day-date">{rel(k) ? `${stripWeekday.format(d)}, ` : ""}{rangeDay.format(d)}</span>
+                </h2>
+                {byDay.get(k)!.map((it) => (
+                  <RoomCard
+                    key={it.session_id}
+                    item={it}
+                    focus={it.session_id === focusId}
+                    onBook={(mode) => book(it, mode)}
+                    onBuyTicket={() => buyTicket(it.session_id)}
+                    onCancel={() => { setActionError(null); setPending({ item: it, action: "cancel" }); }}
+                    onChanged={() => { load(); onChanged?.(); }}
+                  />
+                ))}
+              </li>
+            );
+          })}
+        </ol>
+    );
+  };
+
   return (
     <main id="main" className="page page--schedule">
       <header className="hello">
@@ -179,7 +277,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
 
       {/* סרגל שבועות אחד, תמיד ראשון מעל התוכן: "הבא" מימין עם חץ ימינה, "הקודם" משמאל עם חץ שמאלה, והטווח באמצע */}
       <nav className="week-nav" aria-label="מעבר בין שבועות">
-        <button type="button" className="week-btn week-btn--next" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1}>
+        <button type="button" className="week-btn week-btn--next" onClick={() => goWeek(week + 1)} disabled={week >= weeks.length - 1}>
           <Arrow dir="right" /> הבא
         </button>
         <div className="week-mid">
@@ -190,7 +288,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
             </span>
           )}
         </div>
-        <button type="button" className="week-btn week-btn--prev" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
+        <button type="button" className="week-btn week-btn--prev" onClick={() => goWeek(week - 1)} disabled={week === 0}>
           הקודם <Arrow dir="left" />
         </button>
       </nav>
@@ -221,33 +319,24 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
 
       {items === null ? (
         <Loading label="השיעורים בטעינה…" />
-      ) : weekDays.length === 0 ? (
-        !loadError && <p className="empty">{items.length === 0 ? "אין שיעורים פתוחים בחודש הקרוב." : "אין שיעורים השבוע."}</p>
       ) : (
-        <ol className="week">
-          {weekDays.map((k) => {
-            const d = new Date(`${k}T12:00:00Z`);
-            return (
-              <li key={k} className={`week-day${k === today ? " is-today" : ""}`}>
-                <h2 className="week-day-name">
-                  {rel(k) ?? stripWeekday.format(d)}
-                  <span className="week-day-date">{rel(k) ? `${stripWeekday.format(d)}, ` : ""}{rangeDay.format(d)}</span>
-                </h2>
-                {byDay.get(k)!.map((it) => (
-                  <RoomCard
-                    key={it.session_id}
-                    item={it}
-                    focus={it.session_id === focusId}
-                    onBook={(mode) => book(it, mode)}
-                    onBuyTicket={() => buyTicket(it.session_id)}
-                    onCancel={() => { setActionError(null); setPending({ item: it, action: "cancel" }); }}
-                    onChanged={() => { load(); onChanged?.(); }}
-                  />
-                ))}
-              </li>
-            );
-          })}
-        </ol>
+        <div
+          className={`week-stage${dx !== 0 || anim ? " is-moving" : ""}`}
+          ref={stageRef}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
+          onClickCapture={(e) => { if (swallowClick.current) { e.preventDefault(); e.stopPropagation(); swallowClick.current = false; } }}
+        >
+          {under !== null && (
+            <div className="week-page week-page--under" aria-hidden="true" inert
+              style={{ "--p": progress } as CSSProperties}>
+              {renderWeek(under)}
+            </div>
+          )}
+          <div className={`week-page week-page--top${anim ? " is-anim" : ""}`} onTransitionEnd={onSlideEnd}
+            style={dx ? { transform: `translateX(${dx}px)` } : undefined}>
+            {renderWeek(week)}
+          </div>
+        </div>
       )}
 
       <Sheet
