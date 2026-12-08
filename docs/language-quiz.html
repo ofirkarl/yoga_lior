@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שאלון קו השפה</title>
+<meta name="claude:search" content="שאלון בעברית לבחירת קו השפה של אפליקציית סטודיו ליוגה. בכל שאלה מוצג טקסט אמיתי מהאפליקציה בכמה נוסחים, ובוחרים את הנוסח המועדף. בסוף מוצג סיכום עם מד רשמיות, והבחירות נשמרות. נראה כמו כרטיסי אפליקציה בגוני קיר חם וענבר.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm: a conversation about tone, not a form
+   IDEA the app's own cards; every option is the text as it would appear in the app
+   PICTURE each option rendered as an app card, button or field error
+   COLOUR warm wall #f4efe9, ink #26201c, amber #f2a65a for the chosen card
+   TYPE Rubik 300 for titles, 400 text, 500 emphasis
+   LAYOUT one column of questions, sticky progress strip, summary panel at the end */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe9,#1b1714);--card:light-dark(#fffdfa,#26201c);--floor:light-dark(#efe6dc,#302822);--ink:light-dark(#26201c,#f4efe9);--muted:light-dark(#6b6158,#b9ada0);--line:light-dark(rgb(38 32 28/.12),rgb(244 239 233/.14));--amber:#f2a65a;--amber-ink:light-dark(#8a4f0d,#f6bd82);--danger:light-dark(#a3261f,#f08a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,"Arial Hebrew",Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(16px,4vw)}
+header{padding:40px 0 20px}
+h1{font-weight:300;font-size:clamp(32px,6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+.lead{color:var(--muted);margin:0;max-width:60ch}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:14px;padding-block:10px}
+.track{flex:1;height:8px;border-radius:8px;background:var(--floor);overflow:hidden}
+.fill{height:100%;width:0;background:var(--amber);border-radius:8px;transition:width .3s}
+.count{font-size:14px;color:var(--muted);white-space:nowrap}
+.q{padding:28px 0;border-bottom:1px solid var(--line)}
+.q h2{font-weight:500;font-size:21px;margin:0 0 4px}
+.where{font-size:14px;color:var(--muted);margin:0 0 14px}
+.opts{display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;padding:16px;border-radius:20px;background:var(--card);border:2px solid transparent;box-shadow:0 1px 2px rgb(38 32 28/.05),0 6px 18px rgb(38 32 28/.05);cursor:pointer;text-align:start;font:inherit;color:inherit;width:100%}
+.opt:hover{border-color:var(--line)}
+.opt:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.opt[aria-checked=true]{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,var(--card))}
+.dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--muted);margin-top:2px;display:grid;place-items:center}
+.opt[aria-checked=true] .dot{border-color:var(--amber);background:var(--amber)}
+.opt[aria-checked=true] .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#26201c}
+.tag{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+.msg{display:block}
+.btn{display:inline-block;padding:10px 20px;border-radius:16px;background:var(--amber);color:#26201c;font-weight:500}
+.err{display:block;color:var(--danger);font-size:15px}
+.err::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-inline-end:8px;vertical-align:middle}
+.chat{display:inline-block;background:light-dark(#dcf8c6,#24453a);padding:10px 14px;border-radius:14px 14px 14px 4px;max-width:44ch}
+.title{display:block;font-weight:500;font-size:19px}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--amber-ink);font-size:15px;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:72px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+textarea:focus{outline:3px solid var(--ink);outline-offset:1px}
+.sum{margin:36px 0 64px;padding:24px;border-radius:28px;background:var(--floor)}
+.sum h2{font-weight:300;font-size:32px;line-height:1.05;margin:0 0 12px}
+.meter{position:relative;height:14px;border-radius:14px;background:linear-gradient(to left,#f6d3ad,#f2a65a 50%,#8a4f0d);margin:22px 0 8px}
+.pin{position:absolute;top:-7px;width:28px;height:28px;border-radius:50%;background:var(--card);border:3px solid var(--ink);transform:translateX(50%);transition:right .4s}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.verdict{font-size:19px;margin:16px 0}
+.picks{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.picks li{background:var(--card);border-radius:14px;padding:10px 14px;font-size:15px}
+.picks b{font-weight:500;display:block;font-size:13px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.act{min-height:48px;padding:0 22px;border-radius:16px;border:0;background:var(--ink);color:var(--bg);font:500 16px Rubik,system-ui,sans-serif;cursor:pointer}
+.act:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.status{font-size:14px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.fill,.pin{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap"><header>
+<h1>באיזה קול האפליקציה מדברת?</h1>
+<p class="lead">בכל שאלה מופיע טקסט אמיתי מהאפליקציה בכמה נוסחים, כפי שייראה במסך. בוחרים את הנוסח שהכי מרגיש נכון. אין תשובה נכונה, ואפשר לדלג. מהבחירות ייבנה מדריך הסגנון, ולפיו יתוקנו כל הטקסטים.</p>
+</header></div>
+<div class="bar"><div class="wrap"><div class="track"><div class="fill" id="fill"></div></div><span class="count" id="count"></span></div></div>
+<main class="wrap" id="qs"></main>
+<div class="wrap"><section class="sum" aria-labelledby="sumh">
+<h2 id="sumh">הקו שעולה מהבחירות</h2>
+<div class="meter" aria-hidden="true"><div class="pin" id="pin" style="right:50%"></div></div>
+<div class="ends"><span>יומיומי וחם</span><span>רשמי ומדויק</span></div>
+<p class="verdict" id="verdict"></p>
+<ul class="picks" id="picks"></ul>
+<div class="actions"><button class="act" id="copy" type="button">העתקת הסיכום</button><span class="status" id="status" role="status"></span></div>
+</section></div>
+<script>
+{
+const Q=[
+{id:"neg",h:"כשמשהו לא אפשרי",w:"הודעה בדף הרכישה, כשיש כרטיסייה פעילה",k:"msg",o:[
+["אי אפשר לרכוש כרטיסייה נוספת עד שהיא תסתיים.","יומיומי",-1],["לא ניתן לרכוש כרטיסייה נוספת עד לסיומה.","רשמי",1],["אפשר יהיה לרכוש כרטיסייה חדשה כשהנוכחית תסתיים.","מנוסח בחיוב",0]]},
+{id:"can",h:"כשמציעים לנסות שוב",w:"סוף של הודעת שגיאה",k:"msg",o:[
+["התשלום לא הושלם. אפשר לנסות שוב.","יומיומי",-1],["התשלום לא הושלם. ניתן לנסות שוב.","רשמי",1],["התשלום לא הושלם. נסו שוב.","פנייה ישירה ברבים",0]]},
+{id:"rec",h:"המלצה",w:"מסך בחירת סיסמה",k:"msg",o:[
+["כדאי לבחור סיסמה אישית שרק לך ידועה.","יומיומי",-1],["מומלץ לבחור סיסמה אישית, הידועה רק לך.","רשמי",1],["יש לבחור סיסמה אישית.","הוראה",1]]},
+{id:"field",h:"שדה שלא מולא",w:"שגיאה מתחת לשדה בטופס",k:"err",o:[
+["צריך למלא שם פרטי","יומיומי",-1],["יש למלא שם פרטי","רשמי",1],["נא למלא שם פרטי","בקשה מנומסת",1],["חסר שם פרטי","קצר",0]]},
+{id:"addr",h:"איך פונים למתאמנים",w:"מסך השיעורים שלי, כשאין שיעורים",k:"msg",o:[
+["אפשר להירשם בלוח השיעורים.","סתמי, בלי מגדר",null],["הירשמו בלוח השיעורים.","ברבים",null],["תוכל/י להירשם בלוח השיעורים.","עם לוכסן",null],["תוכלי להירשם בלוח השיעורים.","בלשון נקבה",null]]},
+{id:"who",h:"איך קוראים למי שמגיעים לשיעורים",w:"הסבר בהגדרות של ליאור",k:"msg",o:[
+["מתאמנים יכולים לשלם באשראי באפליקציה.","מתאמנים",null],["מתאמנות יכולות לשלם באשראי באפליקציה.","מתאמנות",null],["מתאמנים ומתאמנות יכולים לשלם באשראי באפליקציה.","שניהם",null],["משתתפי השיעורים יכולים לשלם באשראי באפליקציה.","משתתפים",null]]},
+{id:"greet",h:"הודעת וואטסאפ מוכנה לליאור",w:"נשלחת בשם המתאמנת אחרי הזמנה",k:"chat",o:[
+["היי ליאור, הזמנתי באפליקציה: כרטיסיית 10 כניסות (450 ₪). איך הכי נוח לשלם?","יומיומי",-1],["שלום ליאור, הזמנתי באפליקציה כרטיסיית 10 כניסות (450 ₪). איך נוח לך שאשלם?","חם ומנומס",0],["שלום ליאור, ביצעתי הזמנה באפליקציה: כרטיסיית 10 כניסות (450 ₪). מהי הדרך הנוחה לתשלום?","רשמי",1]]},
+{id:"wait",h:"בזמן שמשהו קורה",w:"הכפתור אחרי לחיצה על כניסה",k:"btn",o:[
+["רגע…","יומיומי",-1],["רק רגע…","חם",0],["מתבצעת כניסה…","רשמי",1]]},
+{id:"button",h:"כפתורים",w:"הכפתור בכרטיס שיעור",k:"btn",o:[
+["להירשם","פועל",null],["הרשמה","שם פעולה",null],["הרשמה לשיעור","מפורט",null]]},
+{id:"voice",h:"האם האפליקציה מדברת בגוף ראשון",w:"כשדף התשלום לא נפתח",k:"msg",o:[
+["לא הצלחנו לפתוח את דף התשלום.","אנחנו",-1],["לא ניתן היה לפתוח את דף התשלום.","סתמי ורשמי",1],["דף התשלום לא נפתח.","עובדתי",0]]},
+{id:"oops",h:"תקלה כללית",w:"כשמשהו לא עובד ואין הסבר מדויק",k:"msg",o:[
+["משהו השתבש. אפשר לנסות שוב בעוד רגע.","יומיומי",0],["אירעה תקלה. ניתן לנסות שוב בעוד מספר רגעים.","רשמי",1],["אופס, משהו השתבש. נסו שוב עוד רגע.","קליל",-1]]},
+{id:"auto",h:"דברים שקורים מעצמם",w:"אחרי תשלום באפליקציה",k:"msg",o:[
+["הכרטיסייה נפתחת לבד.","יומיומי",-1],["הכרטיסייה נפתחת אוטומטית.","באמצע",0],["הכרטיסייה נפתחת באופן אוטומטי.","רשמי",1]]},
+{id:"yet",h:"משהו שעוד לא קרה",w:"שיעור זום לפני שפורסם קישור",k:"msg",o:[
+["הקישור לזום עוד לא פורסם.","יומיומי",-1],["הקישור לזום עדיין לא פורסם.","באמצע",0],["הקישור לזום טרם פורסם.","רשמי",1]]},
+{id:"valid",h:"ערך לא תקין",w:"שגיאה בשדה אימייל",k:"err",o:[
+["כתובת האימייל לא תקינה","יומיומי",-1],["כתובת האימייל אינה תקינה","רשמי",1],["נראה שחסר משהו בכתובת האימייל","עדין",0]]},
+{id:"health",h:"שאלות בהצהרת הבריאות",w:"שאלת כן/לא בטופס",k:"title",o:[
+["יש כאבי גב או מפרקים?","יומיומי",-1],["האם יש כאבי גב או מפרקים?","רשמי",1],["האם קיימים כאבי גב או מפרקים?","רשמי מאוד",1]]},
+{id:"queue",h:"רשימת המתנה",w:"אחרי ויתור על מקום שהתפנה",k:"msg",o:[
+["המקום הועבר לבאה בתור.","נקבה",null],["המקום הועבר לבא בתור.","זכר",null],["המקום הועבר הלאה בתור.","בלי מגדר",null]]},
+{id:"mail",h:"מונחים",w:"אחרי שליחת קבלה",k:"msg",o:[
+["הקבלה נשלחה למייל.","מייל",-1],["הקבלה נשלחה לאימייל.","אימייל",0],["הקבלה נשלחה בדואר אלקטרוני.","דואר אלקטרוני",1]]},
+{id:"warm",h:"הודעת הצלחה",w:"אחרי הרשמה לשיעור",k:"msg",o:[
+["ההרשמה לשיעור נקלטה.","עובדתי",0],["נרשמת לשיעור. נתראה על המזרן!","חם ואישי",-1],["ההרשמה לשיעור בוצעה בהצלחה.","רשמי",1]]},
+{id:"len",h:"כמה להסביר",w:"שיעור מלא, בחלון ההרשמה",k:"msg",o:[
+["השיעור מלא. אפשר להצטרף לרשימת ההמתנה.","קצר",null],["השיעור מלא. כשמתפנה מקום, הראשונה בתור מקבלת הודעה ויש לה זמן מוגבל לאשר.","בינוני",null],["השיעור מלא. כשמתפנה מקום, מי שבתור מקבלים הודעה לפי הסדר, עם זמן קצוב להירשם. כדי לא לפספס, אפשר להפעיל התראות בלשונית הכרטיסייה.","מפורט",null]]}
+];
+const KEY="yoga-lang-quiz-v1";
+let st={c:{},n:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.c)st=s}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const box={msg:"msg",err:"err",btn:"btn",chat:"chat",title:"title"};
+document.getElementById("qs").innerHTML=Q.map(q=>`<section class="q" id="q-${q.id}" aria-labelledby="h-${q.id}"><h2 id="h-${q.id}">${esc(q.h)}</h2><p class="where">איפה זה מופיע: ${esc(q.w)}</p><div class="opts" role="radiogroup" aria-labelledby="h-${q.id}">${q.o.map((o,i)=>`<button type="button" class="opt" role="radio" aria-checked="false" data-q="${q.id}" data-i="${i}"><span class="dot"></span><span><span class="${box[q.k]}">${esc(o[0])}</span><span class="tag">${esc(o[1])}</span></span></button>`).join("")}</div><details${st.n[q.id]?" open":""}><summary>הערה או נוסח אחר</summary><textarea id="n-${q.id}" data-q="${q.id}" aria-label="הערה ל${esc(q.h)}">${esc(st.n[q.id]||"")}</textarea></details></section>`).join("");
+let db=null,uid=null,timer=0;
+const status=document.getElementById("status");
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  clearTimeout(timer);
+  if(!db||!uid){return}
+  status.textContent="שומר…";
+  timer=setTimeout(()=>{db.doc("answers/"+uid).set({choices:summary(),notes:st.n,raw:st.c,updatedAt:new Date().toISOString()}).then(()=>{status.textContent="הבחירות נשמרו."}).catch(()=>{status.textContent="השמירה לא הצליחה. אפשר להעתיק את הסיכום ולשלוח."})},700);
+}
+function summary(){return Q.filter(q=>st.c[q.id]!=null).map(q=>({q:q.h,text:q.o[st.c[q.id]][0],tag:q.o[st.c[q.id]][1],note:st.n[q.id]||""}))}
+function render(){
+  document.querySelectorAll(".opt").forEach(b=>b.setAttribute("aria-checked",String(st.c[b.dataset.q]===+b.dataset.i)));
+  const done=Q.filter(q=>st.c[q.id]!=null).length;
+  document.getElementById("fill").style.width=(done/Q.length*100)+"%";
+  document.getElementById("count").textContent=`${done} מתוך ${Q.length}`;
+  const sc=Q.filter(q=>st.c[q.id]!=null).map(q=>q.o[st.c[q.id]][2]).filter(v=>v!=null);
+  const avg=sc.length?sc.reduce((a,b)=>a+b,0)/sc.length:0;
+  document.getElementById("pin").style.right=`calc(${(avg+1)/2*100}% - 14px)`;
+  document.getElementById("verdict").textContent=!sc.length?"עוד לא נבחרו נוסחים.":avg>.4?"הקו רשמי ומדויק: \"לא ניתן\", \"מומלץ\", \"טרם\".":avg<-.4?"הקו יומיומי וחם: \"אפשר\", \"כדאי\", \"עוד לא\".":"הקו באמצע: תקני ונקי, בלי להישמע כמו טופס ממשלתי.";
+  const ul=document.getElementById("picks");ul.textContent="";
+  summary().forEach(p=>{const li=document.createElement("li");const b=document.createElement("b");b.textContent=p.q;li.append(b,document.createTextNode(p.text+(p.note?"  ·  הערה: "+p.note:"")));ul.append(li)});
+}
+document.getElementById("qs").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;const q=b.dataset.q,i=+b.dataset.i;st.c[q]=st.c[q]===i?null:i;if(st.c[q]==null)delete st.c[q];render();save()});
+document.getElementById("qs").addEventListener("keydown",e=>{const b=e.target.closest(".opt");if(!b||!["ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const sib=[...b.parentNode.children];const d=(e.key==="ArrowDown"||e.key==="ArrowLeft")?1:-1;sib[(sib.indexOf(b)+d+sib.length)%sib.length].focus()});
+document.getElementById("qs").addEventListener("input",e=>{const t=e.target;if(t.tagName!=="TEXTAREA")return;st.n[t.dataset.q]=t.value;render();save()});
+document.getElementById("copy").addEventListener("click",()=>{const txt="קו השפה שבחרתי:\n"+summary().map(p=>`• ${p.q}: ${p.text}${p.note?" (הערה: "+p.note+")":""}`).join("\n");navigator.clipboard.writeText(txt).then(()=>{status.textContent="הסיכום הועתק."},()=>{status.textContent="ההעתקה לא הצליחה. אפשר לסמן את הרשימה ולהעתיק."})});
+render();
+if(window.claude&&window.claude.use){Promise.all([window.claude.use("db"),window.claude.use("user")]).then(async([d,u])=>{if(!d||!u)return;db=d;uid=await u.id();if(!uid)return;const snap=await db.doc("answers/"+uid).get().catch(()=>null);const data=snap&&(snap.data?snap.data():snap);if(data&&data.raw&&!Object.keys(st.c).length){st.c=data.raw;st.n=data.notes||{};document.querySelectorAll("textarea").forEach(t=>{t.value=st.n[t.dataset.q]||""});render()}status.textContent=Object.keys(st.c).length?"הבחירות נשמרות אוטומטית.":""}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
