@@ -190,12 +190,15 @@ export interface ShelfProduct extends Product {
 
 /** סדנה של יום אחד או יומיים, כפי שליאור עורכת אותה */
 export interface Workshop {
-  id: string;
+  /** ריק בסדנה ישנה שעוד לא הוסבה (legacy) */
+  id: string | null;
   title: string;
   description: string | null;
   capacity: number;
-  price_day: number;
+  price_day: number | null;
   price_both: number | null;
+  /** מפגש מסוג סדנה שנוצר לפני מערכת הסדנאות: אין לו עדיין כרטיס בחנות */
+  legacy?: boolean;
   days: { id: string; starts_at: string; duration_min: number; status: "scheduled" | "cancelled"; booked: number }[];
   sold: number;
 }

@@ -906,4 +906,25 @@ select t.ok((select count(*) = 0 from admin_pending_refunds()), 'ביטול לל
 reset role;
 select t.ok((select status = 'cancelled' and not cancel_refund from bookings where id = :'wb2'), 'ביטול ללא החזר נרשם');
 
+-- ===== סדנה ישנה (מפגש מסוג סדנה בלי רשומת סדנה) =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_save_session(null, jsonb_build_object('title', 'סדנה ישנה', 'kind', 'workshop',
+  'starts_at', (now() + interval '15 days')::text, 'duration_min', 150, 'min_participants', 3, 'max_participants', 8,
+  'zoom_enabled', false))).id as legacy \gset
+reset role;
+update class_sessions set workshop_id = null where id = :'legacy';
+select t.ok(session_needs_ticket(:'legacy'), 'סדנה ישנה דורשת כרטיס ייעודי (לא כרטיסייה רגילה)');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select (w->>'legacy')::boolean and w->>'id' is null and w->'days'->0->>'id' = :'legacy'
+             from admin_get_workshop(:'legacy') w), 'עורך הסדנאות פותח סדנה ישנה כטיוטה');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנה ישנה', 'capacity', 8, 'price_day', 250,
+  'days', jsonb_build_array(jsonb_build_object('id', :'legacy', 'starts_at', (now() + interval '15 days')::text, 'duration_min', 150)))) as wkl \gset
+reset role;
+select t.ok((select workshop_id = :'wkl' from class_sessions where id = :'legacy'), 'בשמירה הסדנה הישנה מצורפת לסדנה חדשה');
+select t.ok((select count(*) = 1 from products where workshop_id = :'wkl' and session_id = :'legacy' and price_ils = 250 and active),
+            'והכרטיס שלה מופיע בחנות');
+select t.ok((select count(*) = 1 from class_sessions where title = 'סדנה ישנה'), 'בלי ליצור מפגש כפול');
+
 \echo 'כל הבדיקות עברו'

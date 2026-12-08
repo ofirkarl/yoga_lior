@@ -27,7 +27,7 @@ export function Classes() {
   // עורך הסדנה: יום של סדנה קיימת, או null לסדנה חדשה
   const [workshop, setWorkshop] = useState<{ sessionId: string | null } | null>(null);
   const edit = (s: AdminSession | null) => {
-    if (s ? !!s.workshop_id : view === "workshops") setWorkshop({ sessionId: s?.id ?? null });
+    if (s ? s.kind === "workshop" : view === "workshops") setWorkshop({ sessionId: s?.id ?? null });
     else setEditing({ s });
   };
   const today = dayKey(new Date().toISOString());
@@ -172,6 +172,7 @@ export function Classes() {
                 </div>
                 <h3 id={`s-${s.id}`} className="class-title">{s.title}</h3>
                 {s.kind === "workshop" && <span className="tag">סדנה</span>}
+                {s.kind === "workshop" && !s.workshop_id && !cancelled && <p className="deadline">אין לסדנה כרטיס בחנות, ולכן לא ניתן להירשם אליה. לקביעת מחיר: "עריכת הסדנה".</p>}
                 {cancelled && s.cancel_reason && <p className="row-sub">סיבה: {s.cancel_reason}</p>}
                 {low && <p className="deadline">חסרים {s.min_participants - live.length} למינימום · החלטה עד {formatDeadline(s.cancel_deadline)}</p>}
 

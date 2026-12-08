@@ -39,7 +39,7 @@ function blank(): Draft {
 function fromWorkshop(w: Workshop): Draft {
   return {
     title: w.title, description: w.description ?? "", capacity: w.capacity,
-    priceDay: String(w.price_day), priceBoth: w.price_both === null ? "" : String(w.price_both),
+    priceDay: w.price_day === null ? "" : String(w.price_day), priceBoth: w.price_both === null ? "" : String(w.price_both),
     days: w.days.map((d) => ({
       id: d.id, date: dayKey(d.starts_at), time: formatTime(d.starts_at), duration: d.duration_min,
       booked: d.booked, past: new Date(d.starts_at).getTime() <= Date.now(),
@@ -103,7 +103,7 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
     setBusy(true);
     try {
       await api.saveWorkshop(w?.id ?? null, input);
-      toast(w ? "הסדנה עודכנה." : "הסדנה נוספה ללוח, והכרטיסים זמינים לרכישה.");
+      toast(w?.id ? "הסדנה עודכנה." : w?.legacy ? "הסדנה עודכנה, והכרטיס זמין לרכישה בחנות." : "הסדנה נוספה ללוח, והכרטיסים זמינים לרכישה.");
       onSaved();
       onClose();
     } catch (err) {
@@ -114,7 +114,7 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
   }
 
   async function remove() {
-    if (!w) return;
+    if (!w?.id) return;
     if (!(await ask({
       title: `מחיקת ${w.title}`,
       message: "הסדנה וכל הכרטיסים שלה יוסרו מהלוח ומהחנות. ניתן למחוק רק סדנה שטרם נמכרו בה כרטיסים.",
@@ -146,6 +146,11 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
     <Sheet open={open} onClose={() => !busy && onClose()} title={sessionId ? "עריכת סדנה" : "סדנה חדשה"}>
       {loading ? <Loading /> : (
         <form className="stack" onSubmit={save}>
+          {w?.legacy && (
+            <p className="notice notice--info" style={{ margin: 0 }}>
+              הסדנה נוצרה לפני מערכת הסדנאות, ולכן אין לה עדיין כרטיס בחנות ותלמידים לא יכולים להירשם אליה. יש לקבוע מחיר (ואם צריך, יום שני) ולשמור.
+            </p>
+          )}
           <Field label="שם הסדנה">
             {({ id }) => <input id={id} className="input" value={d.title} maxLength={60} onChange={(e) => set({ title: e.target.value })} required />}
           </Field>
@@ -235,7 +240,7 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
             <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "בשמירה…" : "שמירה"}</button>
             <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>חזרה</button>
           </div>
-          {w && w.sold === 0 && w.days.every((x) => x.booked === 0) && (
+          {w?.id && w.sold === 0 && w.days.every((x) => x.booked === 0) && (
             <button type="button" className="text-btn text-btn--danger" onClick={remove} disabled={busy}>מחיקת הסדנה</button>
           )}
         </form>

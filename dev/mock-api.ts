@@ -308,8 +308,10 @@ export const api = {
   async getMyHealthDeclaration() { return health ? this.getHealthDeclaration() : null; },
   async updateHealthDeclaration() { await wait(); },
   async requestHealthRefill() { await wait(); },
-  async getWorkshop(): Promise<Workshop> {
+  async getWorkshop(id: string): Promise<Workshop> {
     await wait();
+    if (id === "wsl") return { id: null, legacy: true, title: "סופ״ש בנושא פראנה", description: null, capacity: 8, price_day: null, price_both: null, sold: 0,
+      days: [{ id: "wsl", starts_at: wsDay(7), duration_min: 150, status: "scheduled", booked: 0 }] };
     return { id: "w1", title: "סדנת סוף שבוע", description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", capacity: 8, price_day: 300, price_both: 550, sold: 9,
       days: [{ id: "ws1", starts_at: wsDay(0), duration_min: 240, status: "scheduled", booked: 8 }, { id: "ws2", starts_at: wsDay(1), duration_min: 240, status: "scheduled", booked: 5 }] };
   },
@@ -323,7 +325,7 @@ export const api = {
       bookings: Array.from({ length: n }, (_, j) => ({ id: `${id}-${j}`, created_at: new Date(Date.now() - j * 3600_000).toISOString(), status: "booked" as const, mode: "studio" as AttendMode,
         profile: { id: `m${j}`, full_name: ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "הילה כץ"][j], phone: null } })),
     });
-    if (sessionStorage.getItem("classes-view") === "workshops") return [ws("ws1", 0, 8), ws("ws2", 1, 5)];
+    if (sessionStorage.getItem("classes-view") === "workshops") return [ws("ws1", 0, 8), ws("ws2", 1, 5), { ...ws("wsl", 7, 0), title: "סופ״ש בנושא פראנה", workshop_id: null }];
     const names = ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "אורית בן דוד", "הילה כץ"];
     const past: ScheduleItem = { ...sessions[0], session_id: "past", title: "רמה 2", starts_at: new Date(Date.now() - DAY).toISOString(), booked_studio: 4, booked_zoom: 0, my_status: null };
     return [past, ...sessions.slice(0, 8)].map((x, i) => ({
