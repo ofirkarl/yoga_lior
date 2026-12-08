@@ -1105,7 +1105,8 @@ strong, b { font-weight: 700; }
   --ws-line: var(--cork);
   --ws-ink: var(--cork-deep); /* 6.6:1 על ws-bg */
 }
-.fold--workshop { background: var(--ws-bg); border-inline-start: 4px solid var(--ws-line); border-bottom-color: #ead2c1; }
+.fold--workshop { border-inline-start: 4px solid var(--ws-line); padding-block: 18px; }
+.fold--workshop .fold-title { font-size: 1.0625rem; }
 .tag--workshop { color: var(--ws-ink); font-weight: 700; }
 
 .ws-spot {

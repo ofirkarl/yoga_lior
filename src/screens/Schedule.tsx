@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDdMm, formatDeadline, formatDuration, formatMoney, formatTime, formatTimeRange, formatWeekday } from "../lib/format";
+import { dayKey, formatDay, formatDdMm, formatDeadline, formatMoney, formatTime, formatWeekday } from "../lib/format";
 import type { AttendMode, BuyTarget, Entitlement, OpenWorkshop, ScheduleItem } from "../lib/types";
 import { lastEntryCard } from "../lib/cards";
 import { RenewSheet } from "../components/RenewSheet";
@@ -381,12 +381,13 @@ function RoomCard({ item: it, focus, onBook, onBuyTicket, onCancel, onChanged }:
         <p className="fold-time">{formatTime(it.starts_at)}</p>
         <div className="fold-text">
           <h3 className="fold-title" id={titleId}>{it.title}</h3>
-          {workshop && <span className="tag tag--workshop">סדנה</span>}
-          <p className="fold-meta">{workshop ? `${formatTimeRange(it.starts_at, it.duration_min)}, ${formatDuration(it.duration_min)}` : `${it.duration_min} דק׳`}{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
+          <p className="fold-meta">{workshop
+            ? <><span className="tag--workshop">סדנה</span> · עד {formatTime(new Date(new Date(it.starts_at).getTime() + it.duration_min * 60000).toISOString())}</>
+            : `${it.duration_min} דק׳`}{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
         </div>
         {canPick && workshop && !full && (
           <button type="button" className="fold-btn" onClick={onBuyTicket}>
-            לרכישת כרטיס<span className="visually-hidden"> ל{it.title}, {formatTime(it.starts_at)}</span>
+            לרכישה<span className="visually-hidden"> של כרטיס ל{it.title}, {formatTime(it.starts_at)}</span>
           </button>
         )}
         {canPick && !(workshop && !full) && (
