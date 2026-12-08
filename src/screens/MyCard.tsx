@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatDdMm, formatDuration, formatMoney, formatTime, formatTimeRange, formatWeekday, greetingText } from "../lib/format";
@@ -152,6 +152,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     const fail = takeReturnParam("payfail");
     return paid ? { id: paid, ok: true } : fail ? { id: fail, ok: false } : null;
   });
+  const [paidOrder, setPaidOrder] = useState<string | null>(returned?.ok ? returned.id : null);
   const [payState, setPayState] = useState<"waiting" | "paid" | "slow" | "failed" | null>(
     returned ? (returned.ok ? "waiting" : "failed") : null,
   );
@@ -188,6 +189,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       if (st === "paid") {
         stop = true;
         await load();
+        setPaidOrder(returned.id);
         setPayState("paid");
         onChanged?.();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -205,14 +207,41 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
 
-  // הזמנה שממתינה לתשלום: כשחוזרים לאפליקציה טוענים מחדש, כדי שכרטיסייה ששולמה תופיע בלי רענון
+  // הזמנה שממתינה לתשלום: כשחוזרים לאפליקציה טוענים מחדש, וכל עוד המסך פתוח בודקים כל 10 שניות
+  // (אישור התשלום מ-Grow מגיע לפעמים רק אחרי כמה דקות, גם כשהתלמיד לא חזר דרך הקישור מדף התשלום)
   const hasPending = orders.some((o) => o.status === "pending");
   useEffect(() => {
     if (!hasPending) return;
+    const started = Date.now();
     const onVisible = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [hasPending, load]);
+    const timer = online ? window.setInterval(() => {
+      if (Date.now() - started > 20 * 60_000) { window.clearInterval(timer); return; }
+      if (document.visibilityState === "visible") load();
+    }, 10_000) : undefined;
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.clearInterval(timer); };
+  }, [hasPending, online, load]);
+
+  // הזמנה שהייתה ממתינה ועכשיו שולמה: מודיעים, גם בלי לחזור דרך דף התשלום
+  const prevPending = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const nowPaid = orders.find((o) => o.status === "paid" && prevPending.current.has(o.id));
+    prevPending.current = new Set(orders.filter((o) => o.status === "pending").map((o) => o.id));
+    if (nowPaid && payState !== "paid") {
+      setPaidOrder(nowPaid.id);
+      setPayState("paid");
+      onChanged?.();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
+  /** האם ההזמנה היא כרטיס לסדנה */
+  const isWsOrder = (o: { product_id: string } | undefined) => {
+    const p = o && shop?.find((x) => x.id === o.product_id);
+    return !!p && isWorkshopProduct(p);
+  };
+  const paidWs = isWsOrder(orders.find((o) => o.id === paidOrder));
 
   const today = dayKey(new Date().toISOString());
   const activeRaw = (ents ?? []).filter((e) => e.status === "active" && e.valid_until >= today);
@@ -407,11 +436,12 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       {payState === "waiting" && <p className="notice notice--info" role="status">התשלום בוצע. ממתינים לאישור, הדבר אורך כמה שניות…</p>}
       {payState === "paid" && (
         <p className="notice notice--ok" role="status">
-          התשלום התקבל{fresh ? <>, ו<strong>{fresh.title}</strong> פתוחה</> : " והכרטיסייה פתוחה"}.
+          {paidWs ? "התשלום התקבל וההרשמה לסדנה הושלמה. היא מופיעה בלוח השיעורים וב״השיעורים שלי״."
+            : <>התשלום התקבל{fresh ? <>, ו<strong>{fresh.title}</strong> פתוחה</> : " והכרטיסייה פתוחה"}.</>}
           {profile.email ? " הקבלה נשלחה גם למייל." : " הקבלה זמינה למטה, תחת \"היסטוריה\"."}
         </p>
       )}
-      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם החיוב בוצע, הכרטיסייה תיפתח מעצמה בדקות הקרובות.</p>}
+      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם החיוב בוצע, ההזמנה תתעדכן מעצמה בדקות הקרובות.</p>}
       {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. ניתן לנסות שוב.</p>}
 
       {ents === null ? (
@@ -433,12 +463,14 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
             <span className="tag tag--attention">ממתינה לתשלום</span>
           </div>
           <p className="quiet" style={{ margin: ".25rem 0 0" }}>
-            {formatMoney(o.amount_ils)}. {online ? "הכרטיסייה נפתחת מיד לאחר התשלום." : "הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל."}
+            {formatMoney(o.amount_ils)}. {isWsOrder(o)
+              ? (online ? "ההרשמה לסדנה נקבעת אוטומטית עם אישור התשלום, בדרך כלל תוך כמה דקות." : "ההרשמה לסדנה תיקבע כשליאור תאשר שהתשלום התקבל.")
+              : (online ? "הכרטיסייה נפתחת אוטומטית עם אישור התשלום, בדרך כלל תוך כמה דקות." : "הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל.")}
           </p>
           <ol className="order-steps" aria-label="שלבי ההזמנה">
             <li className="is-done">הוזמן</li>
             <li className="is-now">{online ? "ממתין לתשלום" : "ממתין לאישור תשלום"}</li>
-            <li>הכרטיסייה בפתיחה</li>
+            <li>{isWsOrder(o) ? "ההרשמה לסדנה" : "הכרטיסייה בפתיחה"}</li>
           </ol>
           <div className="slot-actions">
             {online ? (
