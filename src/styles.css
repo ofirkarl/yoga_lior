@@ -1090,3 +1090,32 @@ strong, b { font-weight: 700; }
 /* עורך הסדנה */
 .field-label { font-weight: 600; margin: 4px 0; padding: 0; }
 .shop-item--soldout .shop-text, .shop-item--soldout .shop-price { opacity: .45; }
+
+/* =====================================================================
+   סדנאות: צבע טרקוטה רך, כדי שיבלטו בלוח ובחנות
+   ===================================================================== */
+:root {
+  --ws-bg: #f6e5d9;         /* טרקוטה רכה */
+  --ws-line: var(--cork);
+  --ws-ink: var(--cork-deep); /* 6.6:1 על ws-bg */
+}
+.fold--workshop { background: var(--ws-bg); border-inline-start: 4px solid var(--ws-line); border-bottom-color: #ead2c1; }
+.tag--workshop { color: var(--ws-ink); font-weight: 700; }
+
+.ws-spot {
+  margin: 0 0 16px; padding: 16px 18px; border-radius: 10px;
+  background: var(--ws-bg); border-inline-start: 6px solid var(--ws-line); border-bottom: 4px solid #ead2c1;
+}
+.ws-spot-label { margin: 0 0 2px; font-size: var(--t-meta); font-weight: 700; color: var(--ws-ink); letter-spacing: .02em; }
+.ws-spot-title { margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.ws-spot-days { list-style: none; margin: 0 0 6px; padding: 0; font-weight: 500; }
+.ws-spot-full { color: var(--ws-ink); }
+.ws-spot-desc { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
+.ws-spot-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ws-spot-meta { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sec); }
+.ws-spot-left { font-size: var(--t-meta); color: var(--ws-ink); font-weight: 500; }
+
+.shop-group + .shop-group { margin-top: 16px; }
+.shop-group-title { margin: 0 4px 8px; font-size: var(--t-sec); font-weight: 700; color: var(--muted); }
+.shop-group--ws .shop-group-title { color: var(--ws-ink); }
+.shop--ws { background: var(--ws-bg); border-inline-start: 4px solid var(--ws-line); border-bottom-color: #ead2c1; }

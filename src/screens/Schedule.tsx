@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatTime } from "../lib/format";
-import type { AttendMode, Entitlement, ScheduleItem } from "../lib/types";
+import { dayKey, formatDay, formatDeadline, formatMoney, formatTime } from "../lib/format";
+import type { AttendMode, BuyTarget, Entitlement, OpenWorkshop, ScheduleItem } from "../lib/types";
 import { lastEntryCard } from "../lib/cards";
 import { RenewSheet } from "../components/RenewSheet";
 import { Loading, Sheet, useToast } from "../components/ui";
@@ -27,9 +27,10 @@ function greeting(): string {
   return h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
 }
 
-export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () => void; balance?: ReactNode; name?: string; onBuy?: (mode?: AttendMode) => void }) {
+export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () => void; balance?: ReactNode; name?: string; onBuy?: (target?: BuyTarget) => void }) {
   const toast = useToast();
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
+  const [workshops, setWorkshops] = useState<OpenWorkshop[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,9 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     setLoadError(null);
     try {
       const to = new Date(Date.now() + (DAYS_AHEAD + 1) * 86_400_000);
-      setItems(await api.getSchedule(new Date(), to));
+      const [list, ws] = await Promise.all([api.getSchedule(new Date(), to), api.getOpenWorkshops().catch(() => [] as OpenWorkshop[])]);
+      setItems(list);
+      setWorkshops(ws);
     } catch (e) {
       setLoadError(errorMessage(e));
       setItems([]);
@@ -71,6 +74,17 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
       .then((a) => setNote(a.on !== false && a.text && (!a.until || a.until >= dayKey(new Date().toISOString())) ? a.text : null))
       .catch(() => {});
   }, []);
+
+  // יום של סדנה ← הסדנה, כדי שכפתור הרכישה יפתח את הכרטיסים שלה
+  const workshopOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const w of workshops) for (const d of w.days) m.set(d.session_id, w.id);
+    return m;
+  }, [workshops]);
+  const buyTicket = (sessionId: string) => {
+    const w = workshopOf.get(sessionId);
+    onBuy?.(w ? { workshop: w } : undefined);
+  };
 
   const byDay = useMemo(() => {
     const map = new Map<string, ScheduleItem[]>();
@@ -167,6 +181,8 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
         </aside>
       )}
 
+      {workshops.map((w) => <WorkshopSpotlight key={w.id} w={w} onBuy={() => onBuy?.({ workshop: w.id })} />)}
+
       <nav className="week-nav" aria-label="מעבר בין שבועות">
         <button type="button" className="week-btn" onClick={() => setWeek((w) => w - 1)} disabled={week === 0}>
           <span aria-hidden="true">›</span> הקודם
@@ -204,6 +220,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
                     item={it}
                     focus={it.session_id === focusId}
                     onBook={(mode) => book(it, mode)}
+                    onBuyTicket={() => buyTicket(it.session_id)}
                     onCancel={() => { setActionError(null); setPending({ item: it, action: "cancel" }); }}
                     onChanged={() => { load(); onChanged?.(); }}
                   />
@@ -243,7 +260,11 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
             <p style={{ margin: 0 }}>{actionError}</p>
             {needsCard && onBuy && (
               <button type="button" className="btn btn--secondary btn--block" style={{ marginTop: 12 }}
-                onClick={() => { const mode = pending?.action === "book" && pending.item.kind !== "workshop" ? pending.mode : undefined; setPending(null); setNeedsCard(false); setActionError(null); onBuy(mode); }}>
+                onClick={() => {
+                  const p = pending; setPending(null); setNeedsCard(false); setActionError(null);
+                  if (p?.item.kind === "workshop") buyTicket(p.item.session_id);
+                  else onBuy(p?.action === "book" ? p.mode : undefined);
+                }}>
                 לרכישה
               </button>
             )}
@@ -317,9 +338,10 @@ function ConfirmBody({ pending }: { pending: Pending }) {
 }
 
 /** שיעור אחד: שורה כמו שמיכה מקופלת. שעה, שם ופעולה אחת. מתאמנים לא רואים כמה נרשמו. */
-function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
-  item: ScheduleItem; focus: boolean; onBook: (m: AttendMode) => void; onCancel: () => void; onChanged: () => void;
+function RoomCard({ item: it, focus, onBook, onBuyTicket, onCancel, onChanged }: {
+  item: ScheduleItem; focus: boolean; onBook: (m: AttendMode) => void; onBuyTicket: () => void; onCancel: () => void; onChanged: () => void;
 }) {
+  const workshop = it.kind === "workshop";
   const cancelled = it.status === "cancelled";
   const offer = it.my_status === "waitlist" && it.my_offer_expires_at && it.my_booking_id;
   const mine = it.my_status;
@@ -334,17 +356,22 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
 
   return (
     <article
-      className={`fold${focus && !cancelled ? " is-focus" : ""}${cancelled ? " is-cancelled" : ""}${mine === "booked" ? " is-booked" : ""}`}
+      className={`fold${workshop && !cancelled ? " fold--workshop" : ""}${focus && !cancelled ? " is-focus" : ""}${cancelled ? " is-cancelled" : ""}${mine === "booked" ? " is-booked" : ""}`}
       aria-labelledby={titleId}
     >
       <div className="fold-row">
         <p className="fold-time">{formatTime(it.starts_at)}</p>
         <div className="fold-text">
           <h3 className="fold-title" id={titleId}>{it.title}</h3>
-          {it.kind === "workshop" && <span className="tag">סדנה</span>}
+          {workshop && <span className="tag tag--workshop">סדנה</span>}
           <p className="fold-meta">{it.duration_min} דק׳{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
         </div>
-        {canPick && (
+        {canPick && workshop && !full && (
+          <button type="button" className="fold-btn" onClick={onBuyTicket}>
+            לרכישת כרטיס<span className="visually-hidden"> ל{it.title}, {formatTime(it.starts_at)}</span>
+          </button>
+        )}
+        {canPick && !(workshop && !full) && (
           <button type="button" className={`fold-btn${full ? " is-quiet" : ""}`} onClick={() => onBook("studio")}>
             {full ? "להמתנה" : "הרשמה"}
             <span className="visually-hidden"> {full ? "לרשימת ההמתנה של" : "ל"}{it.title}, {formatTime(it.starts_at)}</span>
@@ -381,5 +408,49 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
         </button>
       )}
     </article>
+  );
+}
+
+const wsDayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jerusalem" });
+
+/** באנר בולט לסדנה פתוחה, בראש לוח השיעורים בכל השבועות */
+function WorkshopSpotlight({ w, onBuy }: { w: OpenWorkshop; onBuy: () => void }) {
+  const left = Math.max(...w.days.map((d) => d.places_left));
+  const allMine = w.mine >= w.days.length;
+  const titleId = `ws-${w.id}`;
+  const price = w.days.length > 1 && w.price_both != null
+    ? `${formatMoney(w.price_day)} ליום · ${formatMoney(w.price_both)} לשני הימים`
+    : formatMoney(w.price_day);
+  return (
+    <section className="ws-spot" aria-labelledby={titleId}>
+      <p className="ws-spot-label">סדנה</p>
+      <h2 className="ws-spot-title" id={titleId}>{w.title}</h2>
+      <ul className="ws-spot-days">
+        {w.days.map((d) => (
+          <li key={d.session_id}>
+            {wsDayFmt.format(new Date(d.starts_at))}, {formatTime(d.starts_at)}
+            {d.places_left === 0 ? <span className="ws-spot-full"> · אזל</span> : null}
+          </li>
+        ))}
+      </ul>
+      {w.description && <p className="ws-spot-desc">{w.description}</p>}
+      <div className="ws-spot-foot">
+        {allMine ? (
+          <span className="tag tag--mine">ההשתתפות שלך שמורה ✓</span>
+        ) : left === 0 ? (
+          <span className="ws-spot-meta">כל המקומות נתפסו. ניתן להצטרף לרשימת ההמתנה בלוח.</span>
+        ) : (
+          <>
+            <span className="ws-spot-meta">
+              <strong>{price}</strong>
+              <span className="ws-spot-left">{left === 1 ? "נותר מקום אחד אחרון" : left <= 3 ? `נותרו ${left} מקומות בלבד` : `נותרו ${left} מקומות`}</span>
+            </span>
+            <button type="button" className="btn btn--primary btn--sm" onClick={onBuy}>
+              לפרטים ולרכישה<span className="visually-hidden"> של {w.title}</span>
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   );
 }

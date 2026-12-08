@@ -60,10 +60,13 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
   const [d, setD] = useState<Draft>(blank);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  // הודעה לכל התלמידים על הסדנה: ליאור בוחרת, ונשלחת פעם אחת בלבד
+  const [announce, setAnnounce] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setW(null);
+    setAnnounce(true);
     if (!sessionId) { setD(blank()); return; }
     setLoading(true);
     api.getWorkshop(sessionId)
@@ -102,8 +105,10 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
     };
     setBusy(true);
     try {
-      await api.saveWorkshop(w?.id ?? null, input);
-      toast(w?.id ? "הסדנה עודכנה." : w?.legacy ? "הסדנה עודכנה, והכרטיס זמין לרכישה בחנות." : "הסדנה נוספה ללוח, והכרטיסים זמינים לרכישה.");
+      const id = await api.saveWorkshop(w?.id ?? null, input);
+      const sent = canAnnounce && announce ? await api.announceWorkshop(id).catch(() => false) : false;
+      toast((w?.id ? "הסדנה עודכנה." : w?.legacy ? "הסדנה עודכנה, והכרטיס זמין לרכישה בחנות." : "הסדנה נוספה ללוח, והכרטיסים זמינים לרכישה.")
+        + (sent ? " נשלחה הודעה לכל התלמידים והתלמידות." : ""));
       onSaved();
       onClose();
     } catch (err) {
@@ -134,6 +139,7 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
   }
 
   const name = d.title.trim() || "הסדנה";
+  const canAnnounce = !w?.announced_at;
   const tickets = two
     ? [
         [`${name}, ${dayLabel(d.days[0].date).split(",")[0]}`, priceDayOk ? formatMoney(priceDay) : "…"],
@@ -235,6 +241,18 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
             </p>
             <p className="row-sub" style={{ marginBottom: 0 }}>תנאי הביטול שיוצגו: {WORKSHOP_TERMS}</p>
           </div>
+
+          {canAnnounce && (
+            <label className="checkbox-line">
+              <input type="checkbox" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
+              <span>
+                שליחת הודעה לכל התלמידים והתלמידות
+                <span className="row-sub" style={{ display: "block" }}>
+                  התראה לטלפון על הסדנה החדשה, עם התאריכים. נשלחת פעם אחת בלבד, בשמירה.
+                </span>
+              </span>
+            </label>
+          )}
 
           <div className="btn-row">
             <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "בשמירה…" : "שמירה"}</button>

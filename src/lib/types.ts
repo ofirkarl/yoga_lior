@@ -67,7 +67,24 @@ export interface ShopProduct {
   session_starts_at?: string | null;
   /** כרטיס לסדנה שבאחד מימיה כבר אין מקום */
   sold_out?: boolean;
+  /** הסדנה שהכרטיס שייך אליה */
+  workshop_id?: string | null;
 }
+
+/** סדנה פתוחה לרכישה, לבאנר בראש לוח השיעורים */
+export interface OpenWorkshop {
+  id: string;
+  title: string;
+  description: string | null;
+  price_day: number;
+  price_both: number | null;
+  days: { session_id: string; starts_at: string; duration_min: number; places_left: number }[];
+  /** בכמה מימי הסדנה התלמיד רשום */
+  mine: number;
+}
+
+/** לאן מגיעים לרכישה: מסלול (סטודיו/זום) או כרטיסים של סדנה מסוימת */
+export type BuyTarget = AttendMode | { workshop: string };
 
 export interface Order {
   id: string;
@@ -199,6 +216,8 @@ export interface Workshop {
   price_both: number | null;
   /** מפגש מסוג סדנה שנוצר לפני מערכת הסדנאות: אין לו עדיין כרטיס בחנות */
   legacy?: boolean;
+  /** מתי נשלחה הודעה לכל התלמידים על הסדנה */
+  announced_at?: string | null;
   days: { id: string; starts_at: string; duration_min: number; status: "scheduled" | "cancelled"; booked: number }[];
   sold: number;
 }

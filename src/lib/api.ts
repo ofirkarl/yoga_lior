@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
-  PendingOrder, PendingRefund, WorkshopCancelQuote, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
+  OpenWorkshop, PendingOrder, PendingRefund, WorkshopCancelQuote, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
   ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput, Workshop, WorkshopInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
@@ -390,8 +390,19 @@ export const api = {
     return must(await supabase.rpc("admin_get_workshop", { p_session: sessionId })) as Workshop | null;
   },
 
-  async saveWorkshop(id: string | null, w: WorkshopInput): Promise<void> {
-    must(await supabase.rpc("admin_save_workshop", { p_id: id, p: w }));
+  /** מחזיר את מזהה הסדנה */
+  async saveWorkshop(id: string | null, w: WorkshopInput): Promise<string> {
+    return must(await supabase.rpc("admin_save_workshop", { p_id: id, p: w })) as string;
+  },
+
+  /** הודעה לכל התלמידים על סדנה חדשה; false אם כבר נשלחה */
+  async announceWorkshop(id: string): Promise<boolean> {
+    return must(await supabase.rpc("admin_announce_workshop", { p_id: id })) as boolean;
+  },
+
+  async getOpenWorkshops(): Promise<OpenWorkshop[]> {
+    return (must(await supabase.rpc("open_workshops")) as OpenWorkshop[])
+      .map((w) => ({ ...w, price_day: Number(w.price_day), price_both: w.price_both == null ? null : Number(w.price_both) }));
   },
 
   async deleteWorkshop(id: string): Promise<void> {

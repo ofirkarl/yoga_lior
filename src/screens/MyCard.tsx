@@ -59,13 +59,19 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     return v;
   });
   // ובהרשמה לשיעור בזום או בסטודיו: רק המוצרים של המסלול הזה
-  const [shopMode, setShopMode] = useState<AttendMode | null>(() => {
+  // או מהבאנר של סדנה: רק הכרטיסים של הסדנה הזו
+  const [shopMode, setShopMode] = useState<AttendMode | "workshop" | null>(() => {
     const m = sessionStorage.getItem("shop-mode");
     sessionStorage.removeItem("shop-mode");
-    return m === "zoom" || m === "studio" ? m : null;
+    return m === "zoom" || m === "studio" || m === "workshop" ? m : null;
+  });
+  const [shopWorkshop] = useState<string | null>(() => {
+    const w = sessionStorage.getItem("shop-workshop");
+    sessionStorage.removeItem("shop-workshop");
+    return w;
   });
   // המסלול שבשבילו הגיעו לרכישה: גם ב"כל המוצרים" המוצרים שלו ראשונים
-  const [preferMode] = useState<AttendMode | null>(shopMode);
+  const [preferMode] = useState<AttendMode | null>(shopMode === "workshop" ? null : shopMode);
   // חזרה מדף התשלום: מחכים לאישור ממורנינג (בדרך כלל כמה שניות)
   const [returned] = useState(() => {
     const paid = takeReturnParam("paid");
@@ -237,22 +243,33 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         {(() => {
           // מוצר רגיל במסלול שיש בו כרטיסייה פעילה מוצג דהוי; לחיצה מסבירה למה אי אפשר לקנות אותו עכשיו
           const running = { studio: runningCard(ents ?? [], "studio"), zoom: runningCard(ents ?? [], "zoom") };
-          const inMode = shop.filter((p) => p.available && (!shopMode || (p.mode === shopMode && !p.session_id)));
-          const list = preferMode ? [...inMode].sort((a, b) => Number(b.mode === preferMode) - Number(a.mode === preferMode)) : inMode;
+          const inMode = shop.filter((p) => p.available && (
+            !shopMode ? true
+            : shopMode === "workshop" ? !!p.session_id && (!shopWorkshop || p.workshop_id === shopWorkshop)
+            : p.mode === shopMode && !p.session_id));
+          const sorted = preferMode ? [...inMode].sort((a, b) => Number(b.mode === preferMode) - Number(a.mode === preferMode)) : inMode;
+          // סדנאות קודם, באזור נפרד; אחריהן הכרטיסיות
+          const groups = [
+            { key: "ws", title: "סדנאות", items: sorted.filter((p) => p.session_id) },
+            { key: "cards", title: "כרטיסיות ושיעורים", items: sorted.filter((p) => !p.session_id) },
+          ].filter((g) => g.items.length > 0);
+          const showTitles = groups.length > 1;
           const blockedBy = (p: ShopProduct) => (p.session_id ? null : running[p.mode]);
           return (
             <>
               {shopMode && (
                 <p className="quiet" style={{ margin: "0 4px 8px" }}>
-                  {!buyOnly && <>{shopMode === "zoom" ? "כרטיסיות לשיעורי זום." : "כרטיסיות לשיעורים בסטודיו."}{" "}</>}
+                  {!buyOnly && <>{shopMode === "workshop" ? "כרטיסים לסדנה." : shopMode === "zoom" ? "כרטיסיות לשיעורי זום." : "כרטיסיות לשיעורים בסטודיו."}{" "}</>}
                   <button type="button" className="text-btn" onClick={() => setShopMode(null)}>לכל המוצרים</button>
                 </p>
               )}
-              {list.length === 0 ? (
-                <p className="quiet">{shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
-              ) : (
-              <ul className="shop">
-                {list.map((p) => {
+              {groups.length === 0 ? (
+                <p className="quiet">{shopMode === "workshop" ? "ההרשמה לסדנה זו כבר אינה פתוחה." : shopMode === "zoom" ? "אין כרגע כרטיסיות זום לרכישה באפליקציה." : "אין כרגע מוצרים לרכישה באפליקציה."}</p>
+              ) : groups.map((g) => (
+              <section key={g.key} aria-label={g.title} className={g.key === "ws" ? "shop-group shop-group--ws" : "shop-group"}>
+              {showTitles && <h3 className="shop-group-title">{g.title}</h3>}
+              <ul className={`shop${g.key === "ws" ? " shop--ws" : ""}`}>
+                {g.items.map((p) => {
                   const block = blockedBy(p);
                   const soldOut = !!p.sold_out;
                   return (
@@ -282,7 +299,8 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                   );
                 })}
               </ul>
-              )}
+              </section>
+              ))}
             </>
           );
         })()}
@@ -427,7 +445,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
         הפרטים נשמרים בשרתים באירופה, ורק ליאור רואה אותם. <a href="/privacy.html">מדיניות פרטיות</a>
       </p>
 
-      <SubPage open={buyOnly} title={shopMode === "zoom" ? "רכישה לשיעורי זום" : shopMode === "studio" ? "רכישה לסטודיו" : "רכישה"}
+      <SubPage open={buyOnly} title={shopMode === "workshop" ? "רכישת כרטיס לסדנה" : shopMode === "zoom" ? "רכישה לשיעורי זום" : shopMode === "studio" ? "רכישה לסטודיו" : "רכישה"}
         onClose={() => { setBuyOnly(false); setShopMode(null); onLeaveBuy?.(); }}>
         {shopList}
       </SubPage>

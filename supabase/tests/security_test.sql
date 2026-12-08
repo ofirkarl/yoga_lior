@@ -927,4 +927,17 @@ select t.ok((select count(*) = 1 from products where workshop_id = :'wkl' and se
             'והכרטיס שלה מופיע בחנות');
 select t.ok((select count(*) = 1 from class_sessions where title = 'סדנה ישנה'), 'בלי ליצור מפגש כפול');
 
+-- ===== הדגשת סדנאות: באנר, חנות, הודעה =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select (days->0->>'places_left')::int = 8 and mine = 0 and price_day = 250 from open_workshops() where id = :'wkl'),
+            'הסדנה מופיעה בבאנר עם מקומות פנויים ומחיר');
+select t.ok((select count(*) = 1 from shop_products() where workshop_id = :'wkl'), 'בחנות הכרטיס משויך לסדנה');
+select t.fails($q$select admin_announce_workshop('$q$ || :'wkl' || $q$')$q$, 'admin', 'רק ליאור שולחת הודעה על סדנה');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok(admin_announce_workshop(:'wkl'), 'ההודעה על הסדנה נשלחת');
+select t.ok(not admin_announce_workshop(:'wkl'), 'ופעם אחת בלבד');
+reset role;
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_published'), 'יצאה בקשת התראה אחת לכל התלמידים');
+
 \echo 'כל הבדיקות עברו'

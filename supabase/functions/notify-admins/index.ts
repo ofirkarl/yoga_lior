@@ -13,6 +13,7 @@
 //      { "event": "waitlist_auto_booked", "booking_id": "<uuid>" } → נרשמה אוטומטית מרשימת ההמתנה
 //      { "event": "workshop_cancelled", "booking_id": "<uuid>" } → ביטול השתתפות בסדנה: לליאור
 //      { "event": "workshop_refunded", "booking_id": "<uuid>" } → ההחזר בוצע: לתלמיד
+//      { "event": "workshop_published", "workshop_id": "<uuid>" } → סדנה חדשה: לכל התלמידים הפעילים
 //   ליאור בוחרת בהגדרות אילו סוגים יוצאים (settings.notify_prefs, מפתח שחסר = פעיל).
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
@@ -271,6 +272,22 @@ Deno.serve(async (req) => {
         };
         targetUsers = [b.user_id];
       }
+    } else if (body.event === "workshop_published" && typeof body.workshop_id === "string") {
+      // סדנה חדשה: הודעה לכל התלמידים הפעילים (ליאור בחרה לשלוח, פעם אחת לכל סדנה)
+      const { data: w } = await admin.from("workshops").select("title").eq("id", body.workshop_id).maybeSingle();
+      const { data: days } = await admin.from("class_sessions").select("starts_at")
+        .eq("workshop_id", body.workshop_id).eq("status", "scheduled").order("starts_at");
+      if (!w || !days?.length || new Date(days[0].starts_at) <= new Date()) return reply(200, { sent: 0, skipped: "not_open" });
+      const dayFmt = new Intl.DateTimeFormat("he-IL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+      const when = days.map((d) => `${dayFmt.format(new Date(d.starts_at))} ב-${timeText(d.starts_at)}`).join(" ו");
+      payload = {
+        title: `סדנה חדשה: ${w.title}`,
+        body: `${when}. מספר המקומות מוגבל. פרטים והרשמה בלוח השיעורים.`,
+        url: "/?tab=schedule",
+        tag: `workshop-${body.workshop_id}`,
+      };
+      const { data: members } = await admin.from("profiles").select("id").eq("role", "trainee").eq("status", "active");
+      targetUsers = (members ?? []).map((m) => m.id);
     } else {
       return reply(400, { error: "unknown_event" });
     }

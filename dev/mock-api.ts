@@ -1,6 +1,6 @@
 // גרסת הדגמה של שכבת הנתונים, לתצוגה מקדימה ובדיקות בלי Supabase.
 // בוחרים מצב בכתובת: ?s=login | password | pending | health | main
-import type { PendingRefund, ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
+import type { OpenWorkshop, PendingRefund, ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
 
 export type Session = { user: { id: string } };
 
@@ -161,11 +161,13 @@ export const api = {
       { id: "p6", name: "שיעור זום בודד", kind: "single", mode: "zoom", price_ils: 40, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p5", name: "זום, 4 שיעורים", kind: "punch", mode: "zoom", price_ils: 140, entries: 4, validity_days: 60, available: true, pending_order: null },
       { id: "w1a", name: "סדנת סוף שבוע, יום שישי", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
-        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true },
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true, workshop_id: "w1" },
       { id: "w1b", name: "סדנת סוף שבוע, יום שבת", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
-        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws2", session_starts_at: wsDay(1), sold_out: false },
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws2", session_starts_at: wsDay(1), sold_out: false, workshop_id: "w1" },
       { id: "w1c", name: "סדנת סוף שבוע, שני הימים", kind: "punch", mode: "studio", price_ils: 550, entries: 2, validity_days: 1, available: true, pending_order: null,
-        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true },
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true, workshop_id: "w1" },
+      { id: "w2a", name: "סופ״ש בנושא פראנה", kind: "single", mode: "studio", price_ils: 280, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "תרגול נשימה ופראנאיאמה לכל הרמות.", session_id: "wsx", session_starts_at: sessions.find((x) => x.session_id === "wsx")?.starts_at, sold_out: false, workshop_id: "w2" },
     ] as ShopProduct[];
   },
   async createOrder(pid: string) {
@@ -322,7 +324,14 @@ export const api = {
     return { id: "w1", title: "סדנת סוף שבוע", description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", capacity: 8, price_day: 300, price_both: 550, sold: 9,
       days: [{ id: "ws1", starts_at: wsDay(0), duration_min: 240, status: "scheduled", booked: 8 }, { id: "ws2", starts_at: wsDay(1), duration_min: 240, status: "scheduled", booked: 5 }] };
   },
-  async saveWorkshop() { await wait(); },
+  async saveWorkshop() { await wait(); return "w1"; },
+  async announceWorkshop() { await wait(); return true; },
+  async getOpenWorkshops(): Promise<OpenWorkshop[]> {
+    await wait();
+    const x = sessions.find((y) => y.session_id === "wsx")!;
+    return [{ id: "w2", title: "סופ״ש בנושא פראנה", description: "תרגול נשימה ופראנאיאמה לכל הרמות.", price_day: 280, price_both: null,
+      days: [{ session_id: "wsx", starts_at: x.starts_at, duration_min: 150, places_left: 3 }], mine: 0 }];
+  },
   async deleteWorkshop() { await wait(); },
   async getAdminSessions(): Promise<AdminSession[]> {
     await wait();
