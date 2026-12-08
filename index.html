@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F7F1E8" />
+    <meta name="theme-color" content="#5D7C69" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Assistant:wght@300;400&display=swap" />
@@ -15,24 +15,24 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="יוגה עם ליאור" />
     <title>יוגה עם ליאור</title>
+    <link rel="preload" as="image" href="/icon-maskable-512.png" />
     <style>
-      /* מסך פתיחה: ממשיך את מסך הפתיחה של הטלפון (רקע מרווה ולוגו) ומוסיף את השם, עד שהאפליקציה מוכנה */
-      #splash {
-        position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 22px; background: #5D7C69; color: #F7F1E8; font-family: Rubik, system-ui, sans-serif; direction: rtl;
-        transition: opacity .35s ease, visibility 0s linear .35s;
-      }
-      #splash img { width: 116px; height: 116px; animation: splash-in .5s cubic-bezier(.2,.7,.2,1) both; }
-      #splash p { margin: 0; font-size: 1.875rem; font-weight: 400; letter-spacing: .01em; animation: splash-in .5s .12s cubic-bezier(.2,.7,.2,1) both; }
+      /* מסך פתיחה: המשך מדויק של מסך הפתיחה של הטלפון. אותו רקע, אותה תמונה (icon-maskable), באותו גודל (240)
+         ובדיוק במרכז, כך שהלוגו לא זז. רק השם מופיע מתחתיו בהדרגה */
+      #splash { position: fixed; inset: 0; z-index: 9999; background: #5D7C69; color: #F7F1E8;
+        font-family: Rubik, system-ui, sans-serif; direction: rtl; transition: opacity .35s ease, visibility 0s linear .35s; }
+      #splash img { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
+      #splash p { position: absolute; left: 0; right: 0; top: calc(50% + 84px); margin: 0; text-align: center;
+        font-size: 1.75rem; font-weight: 400; animation: splash-name .5s .1s cubic-bezier(.2,.7,.2,1) both; }
       #splash p b { font-weight: 700; }
       #splash.is-gone { opacity: 0; visibility: hidden; }
-      @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } }
-      @media (prefers-reduced-motion: reduce) { #splash, #splash img, #splash p { animation: none; transition: none; } }
+      @keyframes splash-name { from { opacity: 0; transform: translateY(6px); } }
+      @media (prefers-reduced-motion: reduce) { #splash, #splash p { animation: none; transition: none; } }
     </style>
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <img src="/logo-cream.svg" alt="" width="116" height="116" />
+      <img src="/icon-maskable-512.png" alt="" width="240" height="240" />
       <p>יוגה עם <b>ליאור</b></p>
     </div>
     <script>
@@ -45,6 +45,8 @@
             var el = document.getElementById("splash");
             if (!el) return;
             el.classList.add("is-gone");
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute("content", "#F7F1E8"); // שורת המצב חוזרת לצבע האפליקציה
             setTimeout(function () { el.remove(); window.dispatchEvent(new Event("splashdone")); }, 400);
           }, Math.max(0, 800 - (Date.now() - t0)));
         };
