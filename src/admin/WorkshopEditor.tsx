@@ -218,12 +218,12 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
             hint={two ? "כל יום נספר בנפרד: מי שמגיע ליום אחד תופס מקום רק בו." : undefined}>
             {({ id, describedBy }) => <NumberSelect id={id} describedBy={describedBy} value={d.capacity} options={range(Math.max(1, maxBooked), STUDIO_MAX)} onChange={(n) => set({ capacity: n })} />}
           </Field>
-          <div className="field-pair">
-            <Field label={two ? "מחיר ליום אחד (₪)" : "מחיר (₪)"}>
+          <div className="field-pair field-pair--end">
+            <Field label={two ? "מחיר ליום (₪)" : "מחיר (₪)"}>
               {({ id }) => <input id={id} className="input input--ltr" inputMode="decimal" value={d.priceDay} onChange={(e) => set({ priceDay: e.target.value })} required />}
             </Field>
             {two && (
-              <Field label="מחיר לשני הימים (₪)">
+              <Field label="שני הימים (₪)">
                 {({ id }) => <input id={id} className="input input--ltr" inputMode="decimal" value={d.priceBoth} onChange={(e) => set({ priceBoth: e.target.value })} required />}
               </Field>
             )}

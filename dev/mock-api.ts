@@ -78,6 +78,9 @@ for (let d = 0; d < 35; d++) {
   const s = at(10, 15, 0);
   sessions.push({ ...sessions[0], session_id: "wsx", title: "סופ״ש בנושא פראנה", kind: "workshop", starts_at: s.toISOString(), duration_min: 150,
     status: "scheduled", zoom_enabled: false, cancel_deadline: deadline(s), booked_studio: 3, booked_zoom: 0, waitlist_count: 0 });
+  const s2 = at(11, 15, 0);
+  sessions.push({ ...sessions[0], session_id: "wsy", title: "סופ״ש בנושא פראנה", kind: "workshop", starts_at: s2.toISOString(), duration_min: 150,
+    status: "scheduled", zoom_enabled: false, cancel_deadline: deadline(s2), booked_studio: 1, booked_zoom: 0, waitlist_count: 0 });
   sessions.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
 // הדגמה: הרשמה לשיעור הראשון, וזום בשיעור החמישי
@@ -166,7 +169,11 @@ export const api = {
         description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws2", session_starts_at: wsDay(1), sold_out: false, workshop_id: "w1" },
       { id: "w1c", name: "סדנת סוף שבוע, שני הימים", kind: "punch", mode: "studio", price_ils: 550, entries: 2, validity_days: 1, available: true, pending_order: null,
         description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true, workshop_id: "w1" },
-      { id: "w2a", name: "סופ״ש בנושא פראנה", kind: "single", mode: "studio", price_ils: 280, entries: 1, validity_days: 1, available: true, pending_order: null,
+      { id: "w2b", name: "סופ״ש בנושא פראנה, יום שבת", kind: "single", mode: "studio", price_ils: 200, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: null, session_id: "wsy", session_starts_at: sessions.find((x) => x.session_id === "wsy")?.starts_at, sold_out: false, workshop_id: "w2" },
+      { id: "w2c", name: "סופ״ש בנושא פראנה, שני הימים", kind: "punch", mode: "studio", price_ils: 400, entries: 2, validity_days: 1, available: true, pending_order: null,
+        description: null, session_id: "wsx", session_starts_at: sessions.find((x) => x.session_id === "wsx")?.starts_at, sold_out: false, workshop_id: "w2" },
+      { id: "w2a", name: "סופ״ש בנושא פראנה, יום שישי", kind: "single", mode: "studio", price_ils: 200, entries: 1, validity_days: 1, available: true, pending_order: null,
         description: "תרגול נשימה ופראנאיאמה לכל הרמות.", session_id: "wsx", session_starts_at: sessions.find((x) => x.session_id === "wsx")?.starts_at, sold_out: false, workshop_id: "w2" },
     ] as ShopProduct[];
   },
@@ -329,8 +336,9 @@ export const api = {
   async getOpenWorkshops(): Promise<OpenWorkshop[]> {
     await wait();
     const x = sessions.find((y) => y.session_id === "wsx")!;
-    return [{ id: "w2", title: "סופ״ש בנושא פראנה", description: "תרגול נשימה ופראנאיאמה לכל הרמות.", price_day: 280, price_both: null,
-      days: [{ session_id: "wsx", starts_at: x.starts_at, duration_min: 150, places_left: 3 }], mine: 0 }];
+    return [{ id: "w2", title: "סופ״ש בנושא פראנה", description: "תרגול נשימה ופראנאיאמה לכל הרמות.", price_day: 200, price_both: 400,
+      days: [{ session_id: "wsx", starts_at: x.starts_at, duration_min: 150, places_left: 3 },
+        { session_id: "wsy", starts_at: sessions.find((y) => y.session_id === "wsy")!.starts_at, duration_min: 150, places_left: 7 }], mine: 0 }];
   },
   async deleteWorkshop() { await wait(); },
   async getAdminSessions(): Promise<AdminSession[]> {

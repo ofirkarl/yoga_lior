@@ -9,6 +9,17 @@ const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric",
 
 export const formatDay = (iso: string) => dayFmt.format(new Date(iso));
 export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
+/** "15:00–17:30": שעת התחלה ושעת סיום */
+// בבידוד משמאל לימין, כדי שבעברית יוצג "15:00–17:30" ולא הפוך
+export const formatTimeRange = (iso: string, durationMin: number) =>
+  `\u2066${formatTime(iso)}–${timeFmt.format(new Date(new Date(iso).getTime() + durationMin * 60000))}\u2069`;
+/** "שעתיים וחצי", "75 דק׳" */
+export function formatDuration(min: number): string {
+  if (min % 30 !== 0 || min < 60) return `${min} דק׳`;
+  const h = Math.floor(min / 60), half = min % 60 === 30;
+  const base = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
+  return half ? `${base} וחצי` : base;
+}
 export const formatDate = (isoOrDate: string) =>
   dateFmt.format(new Date(isoOrDate.length === 10 ? `${isoOrDate}T12:00:00` : isoOrDate));
 

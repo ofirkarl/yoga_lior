@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatMoney, formatTime } from "../lib/format";
+import { dayKey, formatDay, formatDeadline, formatDuration, formatMoney, formatTime, formatTimeRange } from "../lib/format";
 import type { AttendMode, BuyTarget, Entitlement, OpenWorkshop, ScheduleItem } from "../lib/types";
 import { lastEntryCard } from "../lib/cards";
 import { RenewSheet } from "../components/RenewSheet";
@@ -83,7 +83,8 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   }, [workshops]);
   const buyTicket = (sessionId: string) => {
     const w = workshopOf.get(sessionId);
-    onBuy?.(w ? { workshop: w } : undefined);
+    // גם אם רשימת הסדנאות לא נטענה: רק כרטיסי סדנה, אף פעם לא כל החנות
+    onBuy?.({ workshop: w ?? "" });
   };
 
   const byDay = useMemo(() => {
@@ -380,7 +381,7 @@ function RoomCard({ item: it, focus, onBook, onBuyTicket, onCancel, onChanged }:
         <div className="fold-text">
           <h3 className="fold-title" id={titleId}>{it.title}</h3>
           {workshop && <span className="tag tag--workshop">סדנה</span>}
-          <p className="fold-meta">{it.duration_min} דק׳{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
+          <p className="fold-meta">{workshop ? `${formatTimeRange(it.starts_at, it.duration_min)}, ${formatDuration(it.duration_min)}` : `${it.duration_min} דק׳`}{state ? <> · <span className="fold-state">{state}</span></> : null}</p>
         </div>
         {canPick && workshop && !full && (
           <button type="button" className="fold-btn" onClick={onBuyTicket}>
@@ -444,7 +445,8 @@ function WorkshopSpotlight({ w, onBuy }: { w: OpenWorkshop; onBuy: () => void })
       <ul className="ws-spot-days">
         {w.days.map((d) => (
           <li key={d.session_id}>
-            {wsDayFmt.format(new Date(d.starts_at))}, {formatTime(d.starts_at)}
+            {wsDayFmt.format(new Date(d.starts_at))}, <span className="nowrap">{formatTimeRange(d.starts_at, d.duration_min)}</span>
+            <span className="ws-spot-dur"> ({formatDuration(d.duration_min)})</span>
             {d.places_left === 0 ? <span className="ws-spot-full"> · אזל</span> : null}
           </li>
         ))}
