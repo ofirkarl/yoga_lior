@@ -609,7 +609,10 @@ button.mat:active { transform: scale(.95); }
 .ticket-title { font-size: var(--t-sec); font-weight: 400; color: var(--muted); margin: 0 0 4px; }
 .ticket-count { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; }
 .ticket-count strong { font-family: inherit; font-size: 4rem; font-weight: 300; line-height: .95; }
-.punches { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; padding: 14px; background: var(--floor); border-radius: 18px; }
+.punches {
+  display: grid; grid-template-columns: repeat(var(--cols, 5), 22px); justify-content: center; gap: 8px 10px;
+  margin-bottom: 16px; padding: 14px; background: var(--floor); border-radius: 18px;
+}
 .punch { width: 22px; height: 44px; border-radius: 6px; border: 0; background: var(--surface); }
 .punch.is-left { background: var(--accent); }
 .ticket-until { margin: 0; font-size: var(--t-sec); color: var(--muted); }
@@ -1057,6 +1060,11 @@ strong, b { font-weight: 700; }
 }
 .kind-option input { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
 .kind-option.is-on { box-shadow: 0 0 0 2px var(--primary); background: var(--surface); }
+.kind-pick--pair { grid-template-columns: 1fr 1fr; }
+.kind-pick--pair legend { grid-column: 1 / -1; }
+.kind-pick--pair .kind-option { align-items: center; }
+.kind-pick--pair .kind-option input { margin-top: 0; }
+.kind-pick--pair .row-sub { white-space: nowrap; }
 
 /* כפתורי אייקון בראש מסך (לקוחות) */
 .head-actions { display: flex; gap: 8px; flex: none; }

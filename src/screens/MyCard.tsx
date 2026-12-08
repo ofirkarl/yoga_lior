@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { dayKey, formatDate, formatDdMm, formatDuration, formatMoney, formatTime, formatTimeRange, formatWeekday, greetingText } from "../lib/format";
@@ -10,6 +10,12 @@ import { PushCard } from "../admin/PushCard";
 import { Collapse, Field, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { takeReturnParam } from "../lib/returnParams";
 import { WORKSHOP_TERMS } from "../lib/workshop";
+
+/** סימניות בשורות שוות: עד 6 בשורה אחת, ומעבר לזה שורות מלאות באותו אורך (10 → 5×2, 8 → 4×2, 12 → 6×2) */
+function punchCols(n: number): number {
+  if (n <= 6) return Math.max(n, 1);
+  return Math.ceil(n / Math.ceil(n / 6));
+}
 
 const isWorkshopProduct = (p: ShopProduct) => !!(p.session_id || p.workshop_id);
 
@@ -631,7 +637,7 @@ function Ticket({ e, today, isNew }: { e: Entitlement; today: string; isNew?: bo
             <span>{left === 1 ? "כניסה נשארה" : "כניסות נשארו"}<span className="quiet"> מתוך {total}</span></span>
           </p>
           {total <= 20 && (
-            <span className="punches" aria-hidden="true">
+            <span className="punches" aria-hidden="true" style={{ "--cols": punchCols(total) } as CSSProperties}>
               {Array.from({ length: total }, (_, i) => <span key={i} className={`punch${i < left ? " is-left" : ""}`} />)}
             </span>
           )}

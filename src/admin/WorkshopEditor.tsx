@@ -167,7 +167,7 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
             )}
           </Field>
 
-          <fieldset className="kind-pick">
+          <fieldset className="kind-pick kind-pick--pair">
             <legend>משך הסדנה</legend>
             {([1, 2] as const).map((n) => {
               const locked = n === 1 && two && !secondRemovable;
@@ -176,15 +176,13 @@ export function WorkshopEditor({ sessionId, open, onClose, onSaved }: {
                   <input type="radio" name="workshop-days" checked={d.days.length === n} disabled={locked} onChange={() => setDayCount(n)} />
                   <span>
                     <strong>{n === 1 ? "יום אחד" : "יומיים"}</strong>
-                    <span className="row-sub" style={{ display: "block" }}>
-                      {n === 1 ? "כרטיס אחד." : "שלושה כרטיסים: לכל יום בנפרד, ולשני הימים במחיר משלו."}
-                      {locked ? " ביום השני כבר יש נרשמים, ולכן לא ניתן להסיר אותו." : ""}
-                    </span>
+                    <span className="row-sub" style={{ display: "block" }}>{n === 1 ? "מפגש אחד" : "לבחירה: יום או שניים"}</span>
                   </span>
                 </label>
               );
             })}
           </fieldset>
+          {two && !secondRemovable && <p className="quiet" style={{ margin: "-4px 0 0" }}>ביום השני כבר יש נרשמים, ולכן לא ניתן לחזור ליום אחד.</p>}
 
           {d.days.map((x, i) => (
             <fieldset key={i} className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
