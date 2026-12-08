@@ -4,7 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
-  ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput,
+  ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput, Workshop, WorkshopInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
 
@@ -253,7 +253,7 @@ export const api = {
     const rows = must(
       await supabase
         .from("bookings")
-        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status)")
+        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
         .in("status", ["booked", "waitlist"])
         .gte("session.starts_at", new Date().toISOString()),
     ) as unknown as MyBooking[];
@@ -333,7 +333,7 @@ export const api = {
   async listShelf(): Promise<ShelfProduct[]> {
     const rows = must(
       await supabase.from("products")
-        .select("id, name, kind, mode, price_ils, entries, validity_days, active, once_per_user, sort_order, description, session_id")
+        .select("id, name, kind, mode, price_ils, entries, validity_days, active, once_per_user, sort_order, description, session_id, workshop_id")
         .eq("is_system", false).order("sort_order").order("price_ils"),
     ) as ShelfProduct[];
     return rows.map((p) => ({ ...p, price_ils: Number(p.price_ils) }));
@@ -364,6 +364,18 @@ export const api = {
   async saveSession(id: string | null, s: SessionInput): Promise<string> {
     const row = must(await supabase.rpc("admin_save_session", { p_id: id, p: s })) as { id: string };
     return row.id;
+  },
+
+  async getWorkshop(sessionId: string): Promise<Workshop | null> {
+    return must(await supabase.rpc("admin_get_workshop", { p_session: sessionId })) as Workshop | null;
+  },
+
+  async saveWorkshop(id: string | null, w: WorkshopInput): Promise<void> {
+    must(await supabase.rpc("admin_save_workshop", { p_id: id, p: w }));
+  },
+
+  async deleteWorkshop(id: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_workshop", { p_id: id }));
   },
 
   async deleteSession(id: string): Promise<void> {
@@ -407,7 +419,7 @@ export const api = {
     return must(
       await supabase
         .from("class_sessions")
-        .select("id, title, kind, template_id, zoom_enabled, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
+        .select("id, title, kind, template_id, workshop_id, zoom_enabled, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
         .gte("starts_at", from.toISOString())
         .lt("starts_at", to.toISOString())
         .order("starts_at"),

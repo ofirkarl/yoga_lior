@@ -90,7 +90,8 @@ export function Shop() {
   const load = useCallback(async () => {
     try {
       const [p, s] = await Promise.all([api.listShelf(), api.listUpcomingSessions()]);
-      setItems(p);
+      // כרטיסים של סדנאות נערכים בעורך הסדנה, בלשונית השיעורים
+      setItems(p.filter((x) => !x.workshop_id));
       setSessions(s);
     } catch (e) {
       toast(errorMessage(e));
@@ -176,6 +177,7 @@ export function Shop() {
       <button type="button" className="btn btn--primary btn--block" onClick={() => setEditing({ id: null, d: { ...EMPTY } })}>
         מוצר חדש
       </button>
+      <p className="row-sub" style={{ margin: "8px 4px 0" }}>כרטיסים לסדנאות נוצרים ונערכים בעורך הסדנה, בלשונית "שיעורים", תחת "סדנאות".</p>
 
       {items.length === 0 ? (
         <p className="empty">המדף ריק. אפשר להתחיל ממוצר חדש.</p>

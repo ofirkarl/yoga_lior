@@ -5,6 +5,7 @@ import { dayKey, formatDay, formatDeadline, formatTime, greetingText } from "../
 import type { MyBooking } from "../lib/types";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
+import { WORKSHOP_TERMS } from "../lib/workshop";
 
 export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode; name?: string; switcher?: ReactNode }) {
   const toast = useToast();
@@ -69,6 +70,8 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
     if (g) g[1].push(b); else groups.push([k, [b]]);
   }
 
+  // השתתפות בסדנה מבטלים דרך ליאור: החלון מציג את התנאים בלבד
+  const workshopBooking = !!cancelling && cancelling.status === "booked" && cancelling.session.kind === "workshop";
   const late = cancelling && cancelling.status === "booked" && new Date(cancelling.session.cancel_deadline).getTime() < Date.now();
 
   return (
@@ -122,7 +125,9 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
                                 כניסה לזום
                               </button>
                             )}
-                            {b.status === "booked" && (
+                            {b.status === "booked" && b.session.kind === "workshop" ? (
+                              <span className="slot-note">ביטול השתתפות בסדנה דרך ליאור</span>
+                            ) : b.status === "booked" && (
                               <span className="slot-note">
                                 {new Date(b.session.cancel_deadline).getTime() < Date.now()
                                   ? "מועד הביטול ללא חיוב עבר"
@@ -157,7 +162,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
         ))
       )}
 
-      <Sheet open={!!cancelling} onClose={() => !busy && setCancelling(null)} title={cancelling?.status === "waitlist" ? "יציאה מרשימת ההמתנה" : "ביטול הרשמה"}>
+      <Sheet open={!!cancelling} onClose={() => !busy && setCancelling(null)} title={cancelling?.status === "waitlist" ? "יציאה מרשימת ההמתנה" : workshopBooking ? "ביטול השתתפות בסדנה" : "ביטול הרשמה"}>
         {cancelling && (
           <>
             <div className="confirm-head">
@@ -165,16 +170,16 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
               <p className="confirm-when">{formatDay(cancelling.session.starts_at)}, {formatTime(cancelling.session.starts_at)}</p>
             </div>
             <p className="quiet">
-              {cancelling.status === "waitlist"
+              {workshopBooking ? WORKSHOP_TERMS : cancelling.status === "waitlist"
                 ? "היציאה מהרשימה לא משפיעה על הכרטיסייה."
                 : late ? "מועד הביטול ללא חיוב עבר, לכן הכניסה לא תחזור לכרטיסייה." : "הכניסה תחזור לכרטיסייה."}
             </p>
           </>
         )}
         <div className="btn-row">
-          <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>
+          {!workshopBooking && <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>
             {busy ? "רגע…" : cancelling?.status === "waitlist" ? "יציאה מהרשימה" : "ביטול ההרשמה"}
-          </button>
+          </button>}
           <button type="button" className="btn btn--ghost" onClick={() => setCancelling(null)} disabled={busy}>חזרה</button>
         </div>
       </Sheet>

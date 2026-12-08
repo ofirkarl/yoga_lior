@@ -6,6 +6,7 @@ import type { AdminSession } from "../lib/types";
 import { Collapse, Field, GearIcon, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { WaitlistSettings } from "./WaitlistSettings";
 import { SessionEditor } from "./SessionEditor";
+import { WorkshopEditor } from "./WorkshopEditor";
 import { Templates } from "./Templates";
 
 const ACTIVE = ["booked", "attended", "no_show"];
@@ -23,6 +24,12 @@ export function Classes() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ s: AdminSession | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // עורך הסדנה: יום של סדנה קיימת, או null לסדנה חדשה
+  const [workshop, setWorkshop] = useState<{ sessionId: string | null } | null>(null);
+  const edit = (s: AdminSession | null) => {
+    if (s ? !!s.workshop_id : view === "workshops") setWorkshop({ sessionId: s?.id ?? null });
+    else setEditing({ s });
+  };
   const today = dayKey(new Date().toISOString());
   // התצוגה מתחילה מהיום. אפשר לבחור תאריך אחר, גם אחורה, ומשם מוצגים 5 שבועות.
   const [fromDay, setFromDay] = useState(today);
@@ -114,7 +121,7 @@ export function Classes() {
           </p>
         </div>
         <div className="head-actions">
-          <button type="button" className="icon-btn icon-btn--primary" onClick={() => setEditing({ s: null })}
+          <button type="button" className="icon-btn icon-btn--primary" onClick={() => edit(null)}
             aria-label={view === "workshops" ? "סדנה חדשה" : "שיעור נוסף"} title={view === "workshops" ? "סדנה חדשה" : "שיעור נוסף"}>
             <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
@@ -197,6 +204,11 @@ export function Classes() {
 
                 {!cancelled && !past && (
                   <div className="btn-row">
+                    {s.kind === "workshop" && (
+                      <button type="button" className="btn btn--secondary" onClick={() => edit(s)}>
+                        עריכת הסדנה<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
+                      </button>
+                    )}
                     <button type="button" className="btn btn--danger" onClick={() => { setReason(low ? "אין מספיק נרשמים" : ""); setCancelling(s); }}>
                       ביטול השיעור<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
                     </button>
@@ -241,7 +253,7 @@ export function Classes() {
                       <strong>{formatDay(s.starts_at)} {formatTime(s.starts_at)}</strong>
                       <span className="row-sub" style={{ display: "block" }}>{s.title}{s.kind === "workshop" ? " · סדנה" : ""}</span>
                     </span>
-                    <button type="button" className="btn btn--ghost" onClick={() => setEditing({ s })}>
+                    <button type="button" className="btn btn--ghost" onClick={() => edit(s)}>
                       עריכה<span className="visually-hidden"> {s.title} {formatTime(s.starts_at)}</span>
                     </button>
                   </li>
@@ -254,7 +266,8 @@ export function Classes() {
         <WaitlistSettings />
       </SubPage>
       <SessionEditor session={editing?.s ?? null} open={!!editing} onClose={() => setEditing(null)} onSaved={load}
-        defaultKind={view === "workshops" ? "workshop" : "regular"} />
+        defaultKind="regular" />
+      <WorkshopEditor sessionId={workshop?.sessionId ?? null} open={!!workshop} onClose={() => setWorkshop(null)} onSaved={load} />
     </main>
   );
 }

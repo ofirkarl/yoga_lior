@@ -1,11 +1,13 @@
 // גרסת הדגמה של שכבת הנתונים, לתצוגה מקדימה ובדיקות בלי Supabase.
 // בוחרים מצב בכתובת: ?s=login | password | pending | health | main
-import type { ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct } from "../src/lib/types";
+import type { ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
 
 export type Session = { user: { id: string } };
 
 const scenario = location.hash.slice(1) || new URLSearchParams(location.search).get("s") || "main";
 const DAY = 86_400_000;
+/** ימי סדנת הדוגמה: שישי ושבת בעוד כשבועיים, ב-10:00 */
+const wsDay = (i: number) => { const d = new Date(Date.now() + 14 * DAY); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7) + i); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 
 let session: Session | null = scenario === "login" ? null : { user: { id: "u1" } };
 const listeners = new Set<(s: Session | null) => void>();
@@ -142,6 +144,12 @@ export const api = {
       { id: "p4", name: "כרטיסייה 10 כניסות", kind: "punch", mode: "studio", price_ils: 650, entries: 10, validity_days: 42, available: true, pending_order: null },
       { id: "p6", name: "שיעור זום בודד", kind: "single", mode: "zoom", price_ils: 40, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p5", name: "זום, 4 שיעורים", kind: "punch", mode: "zoom", price_ils: 140, entries: 4, validity_days: 60, available: true, pending_order: null },
+      { id: "w1a", name: "סדנת סוף שבוע, יום שישי", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true },
+      { id: "w1b", name: "סדנת סוף שבוע, יום שבת", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws2", session_starts_at: wsDay(1), sold_out: false },
+      { id: "w1c", name: "סדנת סוף שבוע, שני הימים", kind: "punch", mode: "studio", price_ils: 550, entries: 2, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true },
     ] as ShopProduct[];
   },
   async createOrder(pid: string) {
@@ -287,8 +295,22 @@ export const api = {
   async getMyHealthDeclaration() { return health ? this.getHealthDeclaration() : null; },
   async updateHealthDeclaration() { await wait(); },
   async requestHealthRefill() { await wait(); },
+  async getWorkshop(): Promise<Workshop> {
+    await wait();
+    return { id: "w1", title: "סדנת סוף שבוע", description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", capacity: 8, price_day: 300, price_both: 550, sold: 9,
+      days: [{ id: "ws1", starts_at: wsDay(0), duration_min: 240, status: "scheduled", booked: 8 }, { id: "ws2", starts_at: wsDay(1), duration_min: 240, status: "scheduled", booked: 5 }] };
+  },
+  async saveWorkshop() { await wait(); },
+  async deleteWorkshop() { await wait(); },
   async getAdminSessions(): Promise<AdminSession[]> {
     await wait();
+    const ws = (id: string, i: number, n: number): AdminSession => ({
+      id, title: "סדנת סוף שבוע", kind: "workshop", workshop_id: "w1", starts_at: wsDay(i), duration_min: 240, status: "scheduled", cancel_reason: null,
+      min_participants: 0, max_participants: 8, cancel_deadline: wsDay(i),
+      bookings: Array.from({ length: n }, (_, j) => ({ id: `${id}-${j}`, created_at: new Date(Date.now() - j * 3600_000).toISOString(), status: "booked" as const, mode: "studio" as AttendMode,
+        profile: { id: `m${j}`, full_name: ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "הילה כץ"][j], phone: null } })),
+    });
+    if (sessionStorage.getItem("classes-view") === "workshops") return [ws("ws1", 0, 8), ws("ws2", 1, 5)];
     const names = ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "אורית בן דוד", "הילה כץ"];
     const past: ScheduleItem = { ...sessions[0], session_id: "past", title: "רמה 2", starts_at: new Date(Date.now() - DAY).toISOString(), booked_studio: 4, booked_zoom: 0, my_status: null };
     return [past, ...sessions.slice(0, 8)].map((x, i) => ({

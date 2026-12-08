@@ -8,6 +8,7 @@ import { InstallHelpButton } from "../components/InstallGuide";
 import { PushCard } from "../admin/PushCard";
 import { Collapse, Field, Loading, Sheet, SubPage, useAsk, useToast } from "../components/ui";
 import { takeReturnParam } from "../lib/returnParams";
+import { WORKSHOP_TERMS } from "../lib/workshop";
 
 /** "שבוע", "6 שבועות", "חודשיים" */
 function validityText(days: number): string {
@@ -19,7 +20,10 @@ function validityText(days: number): string {
 }
 
 function productDetail(p: ShopProduct): string {
-  if (p.session_starts_at) return `כרטיס לשיעור ב${formatDay(p.session_starts_at)}, ${formatTime(p.session_starts_at)}`;
+  if (p.session_starts_at) {
+    const when = `${formatDay(p.session_starts_at)}, ${formatTime(p.session_starts_at)}`;
+    return p.entries === 2 ? `כרטיס לשני ימי הסדנה, החל מ${when}` : `כרטיס ל${when}`;
+  }
   const entries = p.entries === null ? "ללא הגבלת כניסות" : p.entries === 1 ? "כניסה אחת" : `${p.entries} כניסות`;
   return `${entries}${p.mode === "zoom" ? " בזום" : ""}, בתוקף ${validityText(p.validity_days)}`;
 }
@@ -250,10 +254,17 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
               <ul className="shop">
                 {list.map((p) => {
                   const block = blockedBy(p);
+                  const soldOut = !!p.sold_out;
                   return (
                   <li key={p.id}>
-                    <button type="button" className={`shop-item${block ? " shop-item--blocked" : ""}`} disabled={!!p.pending_order}
-                      onClick={() => block
+                    <button type="button" className={`shop-item${block ? " shop-item--blocked" : ""}${soldOut ? " shop-item--soldout" : ""}`} disabled={!!p.pending_order}
+                      onClick={() => soldOut
+                        ? ask({
+                            title: "אין מקום פנוי",
+                            message: "כל המקומות בסדנה זו כבר נתפסו. ניתן להירשם לרשימת ההמתנה דרך לוח השיעורים.",
+                            confirm: "הבנתי", info: true,
+                          })
+                        : block
                         ? ask({
                             title: "כבר יש לך כרטיסייה פעילה",
                             message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. אי אפשר לרכוש כרטיסייה נוספת עד שהיא תסתיים.`,
@@ -262,7 +273,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                         : setChoosing(p)}>
                       <span className="shop-text">
                         <span className="shop-name">{p.name}</span>
-                        <span className="shop-detail">{p.pending_order ? "יש הזמנה שממתינה לתשלום" : productDetail(p)}</span>
+                        <span className="shop-detail">{p.pending_order ? "קיימת הזמנה הממתינה לתשלום" : soldOut ? "אזל" : productDetail(p)}</span>
                         {p.description && <span className="shop-detail">{p.description}</span>}
                       </span>
                       <span className="shop-price">{formatMoney(p.price_ils)}</span>
@@ -428,6 +439,9 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
               <p className="confirm-title">{choosing.name}</p>
               <p className="confirm-when">{productDetail(choosing)}</p>
             </div>
+            {choosing.session_id && (
+              <p className="quiet">ההרשמה לסדנה תושלם אוטומטית עם אישור התשלום. {WORKSHOP_TERMS}</p>
+            )}
             <p className="order-total"><span>לתשלום</span><strong>{formatMoney(choosing.price_ils)}</strong></p>
             <div className="btn-row">
               <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "פותחים את דף התשלום…" : online ? "לתשלום" : "המשך להזמנה"}</button>

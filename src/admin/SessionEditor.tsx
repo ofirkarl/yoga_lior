@@ -112,6 +112,7 @@ export function SessionEditor({ session, open, onClose, onSaved, defaultKind = "
         {session?.template_id && (
           <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בהגדרות.</p>
         )}
+        {session?.kind === "workshop" && (
         <fieldset className="kind-pick">
           <legend>סוג</legend>
           {KINDS.map((k) => (
@@ -124,6 +125,7 @@ export function SessionEditor({ session, open, onClose, onSaved, defaultKind = "
             </label>
           ))}
         </fieldset>
+        )}
         <Field label="שם">
           {({ id }) => <input id={id} className="input" value={d.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} required />}
         </Field>

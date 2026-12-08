@@ -65,6 +65,8 @@ export interface ShopProduct {
   description?: string | null;
   session_id?: string | null;
   session_starts_at?: string | null;
+  /** כרטיס לסדנה שבאחד מימיה כבר אין מקום */
+  sold_out?: boolean;
 }
 
 export interface Order {
@@ -104,6 +106,7 @@ export interface MyBooking {
     duration_min: number;
     cancel_deadline: string;
     status: "scheduled" | "cancelled";
+    kind?: "regular" | "workshop" | "private";
   };
 }
 
@@ -158,6 +161,29 @@ export interface ShelfProduct extends Product {
   description: string | null;
   /** כרטיס לסדנה: השיעור שהכרטיס פותח */
   session_id: string | null;
+  /** כרטיס של סדנה שנבנתה בעורך הסדנאות (נערך שם, לא בחנות) */
+  workshop_id?: string | null;
+}
+
+/** סדנה של יום אחד או יומיים, כפי שליאור עורכת אותה */
+export interface Workshop {
+  id: string;
+  title: string;
+  description: string | null;
+  capacity: number;
+  price_day: number;
+  price_both: number | null;
+  days: { id: string; starts_at: string; duration_min: number; status: "scheduled" | "cancelled"; booked: number }[];
+  sold: number;
+}
+
+export interface WorkshopInput {
+  title: string;
+  description: string;
+  capacity: number;
+  price_day: number;
+  price_both: number | null;
+  days: { id: string | null; starts_at: string; duration_min: number }[];
 }
 
 export interface ProductInput {
@@ -255,6 +281,7 @@ export interface AdminSession {
   title: string;
   kind?: "regular" | "workshop" | "private";
   template_id?: string | null;
+  workshop_id?: string | null;
   zoom_enabled?: boolean;
   starts_at: string;
   duration_min: number;

@@ -1086,3 +1086,7 @@ strong, b { font-weight: 700; }
 
 /* מוצר שאי אפשר לקנות עכשיו (יש כרטיסייה פעילה באותו מסלול): דהוי, ולחיצה מסבירה */
 .shop-item--blocked .shop-text, .shop-item--blocked .shop-price { opacity: .45; }
+
+/* עורך הסדנה */
+.field-label { font-weight: 600; margin: 4px 0; padding: 0; }
+.shop-item--soldout .shop-text, .shop-item--soldout .shop-price { opacity: .45; }
