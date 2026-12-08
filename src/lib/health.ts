@@ -3,13 +3,13 @@ import type { HealthAnswers, HealthKey, Profile, YesNo } from "./types";
 
 /** שאלות כן/לא. אחרי "כן" נשאלים אם תרצו לפרט (לא חובה). */
 export const HEALTH_QUESTIONS: { key: HealthKey; label: string; short: string }[] = [
-  { key: "back_joint_pain", label: "יש כאבי גב או מפרקים?", short: "כאבי גב ומפרקים" },
-  { key: "health_issue", label: "יש בעיה בריאותית כלשהי?", short: "בעיה בריאותית" },
-  { key: "regular_medication", label: "יש תרופות שנלקחות באופן קבוע?", short: "תרופות קבועות" },
-  { key: "surgery", label: "היה הליך כירורגי בעבר?", short: "הליך כירורגי" },
-  { key: "menstrual_irregularity", label: "יש אי סדירות במחזור הוסת?", short: "אי סדירות במחזור" },
-  { key: "gynecological_issue", label: "יש בעיה גניקולוגית?", short: "בעיה גניקולוגית" },
-  { key: "anything_else", label: "יש משהו נוסף שחשוב שליאור תדע?", short: "משהו נוסף" },
+  { key: "back_joint_pain", label: "האם יש כאבי גב או מפרקים?", short: "כאבי גב ומפרקים" },
+  { key: "health_issue", label: "האם יש בעיה בריאותית כלשהי?", short: "בעיה בריאותית" },
+  { key: "regular_medication", label: "האם יש תרופות שנלקחות באופן קבוע?", short: "תרופות קבועות" },
+  { key: "surgery", label: "האם עברת הליך כירורגי?", short: "הליך כירורגי" },
+  { key: "menstrual_irregularity", label: "האם יש אי־סדירות במחזור הווסת?", short: "אי־סדירות במחזור" },
+  { key: "gynecological_issue", label: "האם יש בעיה גינקולוגית?", short: "בעיה גינקולוגית" },
+  { key: "anything_else", label: "האם יש עוד משהו שחשוב שליאור תדע?", short: "משהו נוסף" },
 ];
 
 export const HEALTH_VERSION = "v2";
@@ -68,15 +68,15 @@ export type HealthErrors = Partial<Record<string, string>>;
 /** כל השדות חובה, חוץ מהאימייל (למי שנכנס עם שם משתמש אין תמיד אימייל) ומהפירוט אחרי "כן". */
 export function validateHealth(a: HealthAnswers, opts: { requireDeclaration: boolean }): HealthErrors {
   const e: HealthErrors = {};
-  if (!a.first_name.trim()) e.first_name = "צריך למלא שם פרטי";
-  if (!a.last_name.trim()) e.last_name = "צריך למלא שם משפחה";
-  if (!a.birth_date) e.birth_date = "צריך למלא תאריך לידה";
-  if (!/^\+?[0-9\s-]{9,15}$/.test(a.phone)) e.phone = "צריך מספר טלפון, למשל 050-1234567";
-  if (a.email && !/^\S+@\S+\.\S+$/.test(a.email)) e.email = "כתובת האימייל לא נראית שלמה";
-  if (!isYesNo(a.practiced_before)) e.practiced_before = "צריך לבחור כן או לא";
-  if (a.practiced_before === "yes" && !a.practice_details.trim()) e.practice_details = "צריך לכתוב איזה סוג יוגה, וכמה זמן";
-  for (const q of HEALTH_QUESTIONS) if (!isYesNo(a[q.key])) e[q.key] = "צריך לבחור כן או לא";
-  if (opts.requireDeclaration && !a.declaration_accepted) e.declaration_accepted = "צריך לאשר את ההצהרה כדי להמשיך";
+  if (!a.first_name.trim()) e.first_name = "נא למלא שם פרטי";
+  if (!a.last_name.trim()) e.last_name = "נא למלא שם משפחה";
+  if (!a.birth_date) e.birth_date = "נא למלא תאריך לידה";
+  if (!/^\+?[0-9\s-]{9,15}$/.test(a.phone)) e.phone = "נא למלא מספר טלפון, למשל 050-1234567";
+  if (a.email && !/^\S+@\S+\.\S+$/.test(a.email)) e.email = "כתובת האימייל אינה שלמה";
+  if (!isYesNo(a.practiced_before)) e.practiced_before = "נא לבחור כן או לא";
+  if (a.practiced_before === "yes" && !a.practice_details.trim()) e.practice_details = "נא לפרט איזה סוג יוגה, ולמשך כמה זמן";
+  for (const q of HEALTH_QUESTIONS) if (!isYesNo(a[q.key])) e[q.key] = "נא לבחור כן או לא";
+  if (opts.requireDeclaration && !a.declaration_accepted) e.declaration_accepted = "יש לאשר את ההצהרה כדי להמשיך";
   return e;
 }
 

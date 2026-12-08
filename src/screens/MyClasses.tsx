@@ -38,7 +38,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
       if (link && win) win.location.href = link;
       else {
         win?.close();
-        toast("הקישור לזום עוד לא פורסם. הוא יופיע כאן לפני השיעור.");
+        toast("הקישור לזום טרם פורסם. הוא יופיע כאן לפני השיעור.");
       }
     } catch (e) {
       win?.close();
@@ -90,7 +90,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
       {rows === null ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <p className="empty">אין כרגע שיעורים קרובים. אפשר להירשם בלוח השיעורים.</p>
+        <p className="empty">אין כרגע שיעורים קרובים. ניתן להירשם בלוח השיעורים.</p>
       ) : (
         groups.map(([k, list]) => (
           <section key={k} className="day" aria-labelledby={`my-day-${k}`}>
@@ -130,7 +130,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
                             ) : b.status === "booked" && (
                               <span className="slot-note">
                                 {new Date(b.session.cancel_deadline).getTime() < Date.now()
-                                  ? "מועד הביטול ללא חיוב עבר"
+                                  ? "מועד הביטול ללא חיוב חלף"
                                   : <>ביטול ללא חיוב עד {formatDeadline(b.session.cancel_deadline)}</>}
                               </span>
                             )}
@@ -171,14 +171,14 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
             </div>
             <p className="quiet">
               {workshopBooking ? WORKSHOP_TERMS : cancelling.status === "waitlist"
-                ? "היציאה מהרשימה לא משפיעה על הכרטיסייה."
-                : late ? "מועד הביטול ללא חיוב עבר, לכן הכניסה לא תחזור לכרטיסייה." : "הכניסה תחזור לכרטיסייה."}
+                ? "היציאה מהרשימה אינה משפיעה על הכרטיסייה."
+                : late ? "מועד הביטול ללא חיוב חלף, ולכן הכניסה לא תוחזר לכרטיסייה." : "הכניסה תוחזר לכרטיסייה."}
             </p>
           </>
         )}
         <div className="btn-row">
           {!workshopBooking && <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>
-            {busy ? "רגע…" : cancelling?.status === "waitlist" ? "יציאה מהרשימה" : "ביטול ההרשמה"}
+            {busy ? "רק רגע…" : cancelling?.status === "waitlist" ? "יציאה מהרשימה" : "ביטול ההרשמה"}
           </button>}
           <button type="button" className="btn btn--ghost" onClick={() => setCancelling(null)} disabled={busy}>חזרה</button>
         </div>

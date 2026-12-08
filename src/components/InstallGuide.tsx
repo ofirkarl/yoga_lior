@@ -48,8 +48,8 @@ export function InstallSteps() {
       return (
         <ol className="install-steps">
           <li>
-            הקישור נפתח בתוך אפליקציה אחרת, ומשם אי אפשר להתקין.
-            צריך ללחוץ על <DotsGlyph /> או על <ShareGlyph /> ולבחור <strong>"פתיחה בספארי"</strong>.
+            הקישור נפתח בתוך אפליקציה אחרת, ולא ניתן להתקין ממנה.
+            יש ללחוץ על <DotsGlyph /> או על <ShareGlyph /> ולבחור <strong>"פתיחה בספארי"</strong>.
           </li>
           <li>בספארי, ההוראות כאן יתעדכנו.</li>
         </ol>
@@ -66,10 +66,10 @@ export function InstallSteps() {
       <ol className="install-steps">
         <li>
           ללחוץ על <ShareGlyph /> <strong>שיתוף</strong> בסרגל של ספארי.
-          <span className="install-note">הכפתור לא מופיע? הוא נמצא מאחורי <DotsGlyph /> ליד שורת הכתובת.</span>
+          <span className="install-note">הכפתור אינו מופיע? הוא נמצא מאחורי <DotsGlyph /> ליד שורת הכתובת.</span>
         </li>
         <li>לגלול מטה ולבחור <AddGlyph /> <strong>"הוספה למסך הבית"</strong>.</li>
-        <li>אם יש מתג לפתיחה כאפליקציה, להשאיר אותו דלוק וללחוץ <strong>"הוספה"</strong>.</li>
+        <li>אם מופיע מתג לפתיחה כאפליקציה, יש להשאיר אותו פעיל וללחוץ <strong>"הוספה"</strong>.</li>
         <li>לפתוח את <strong>יוגה עם ליאור</strong> מהאייקון החדש במסך הבית, ולהתחבר משם.</li>
       </ol>
     );
@@ -109,15 +109,15 @@ export function InstallCard() {
       <section className="card install-card" aria-labelledby="install-title">
         <h2 id="install-title">קודם מוסיפים למסך הבית</h2>
         <p>
-          כך האפליקציה תיפתח כמו כל אפליקציה אחרת, ותוכל לשלוח לך תזכורות והודעות על שיעורים.
-          לוקח חצי דקה.
+          כך האפליקציה תיפתח כמו כל אפליקציה אחרת, ותוכל לשלוח תזכורות והודעות על שיעורים.
+          הפעולה אורכת חצי דקה.
         </p>
         <InstallSteps />
         <p className="install-note">
-          חשוב: באייפון, כניסה שעשית בספארי לא עוברת לאפליקציה שבמסך הבית. לכן כדאי להתקין קודם ולהתחבר מהאייקון.
+          חשוב לדעת: באייפון, התחברות בספארי אינה עוברת לאפליקציה שבמסך הבית. לכן מומלץ להתקין תחילה, ולהתחבר מהסמל.
         </p>
         <button type="button" className="btn btn--ghost btn--block" onClick={() => { writeDismissed(true); setDismissed(true); }}>
-          להמשיך בדפדפן בינתיים
+          המשך בדפדפן בינתיים
         </button>
       </section>
     );
@@ -127,7 +127,7 @@ export function InstallCard() {
     return (
       <section className="card install-card" aria-labelledby="install-title">
         <h2 id="install-title">התקנת האפליקציה</h2>
-        <p>אייקון במסך הבית, פתיחה בלחיצה אחת, והתראות על שיעורים.</p>
+        <p>סמל במסך הבית, פתיחה בלחיצה אחת והתראות על שיעורים.</p>
         <button type="button" className="btn btn--primary btn--block" onClick={() => promptInstall()}>
           התקנה למסך הבית
         </button>

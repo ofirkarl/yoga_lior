@@ -94,9 +94,9 @@ export function PendingOrders({ onChanged }: { onChanged?: () => void }) {
                 ))}
               </div>
             </fieldset>
-            <p className="quiet">אחרי האישור הכרטיסייה נפתחת, והתוקף מתחיל מהיום.</p>
+            <p className="quiet">לאחר האישור הכרטיסייה תיפתח, והתוקף יחל מהיום.</p>
             <div className="btn-row">
-              <button type="button" className="btn btn--primary" onClick={confirm} disabled={busy}>{busy ? "רגע…" : "אישור ופתיחת כרטיסייה"}</button>
+              <button type="button" className="btn btn--primary" onClick={confirm} disabled={busy}>{busy ? "רק רגע…" : "אישור ופתיחת כרטיסייה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setConfirming(null)} disabled={busy}>חזרה</button>
             </div>
           </>

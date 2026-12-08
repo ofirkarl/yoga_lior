@@ -21,15 +21,15 @@ function parseDate(s: string): string | null {
 export function parseBalances(text: string): Parsed[] {
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line): Parsed => {
     const f = line.split(/\t|,|;/).map((x) => x.trim()).filter((x) => x !== "");
-    if (f.length < 4) return { ok: false, line, reason: "צריך 4 עמודות: שם, אימייל או טלפון, כניסות, תוקף" };
+    if (f.length < 4) return { ok: false, line, reason: "נדרשות 4 עמודות: שם, אימייל או טלפון, כניסות, תוקף" };
     const [name, contact, entriesRaw, dateRaw] = f;
     const entries = Number(entriesRaw);
     const date = parseDate(dateRaw);
-    if (name.length < 2) return { ok: false, line, reason: "חסר שם" };
-    if (!Number.isInteger(entries) || entries < 1 || entries > 100) return { ok: false, line, reason: "מספר הכניסות לא תקין" };
-    if (!date) return { ok: false, line, reason: "התאריך לא מובן. כותבים כמו 15/01/2027" };
+    if (name.length < 2) return { ok: false, line, reason: "לא הוזן שם" };
+    if (!Number.isInteger(entries) || entries < 1 || entries > 100) return { ok: false, line, reason: "מספר הכניסות אינו תקין" };
+    if (!date) return { ok: false, line, reason: "התאריך אינו ברור. יש לכתוב בפורמט 15/01/2027" };
     const isEmail = contact.includes("@");
-    if (!isEmail && contact.replace(/\D/g, "").length < 9) return { ok: false, line, reason: "צריך אימייל או טלפון" };
+    if (!isEmail && contact.replace(/\D/g, "").length < 9) return { ok: false, line, reason: "נדרש אימייל או טלפון" };
     return { ok: true, row: { full_name: name, email: isEmail ? contact.toLowerCase() : null, phone: isEmail ? null : contact, entries_left: entries, valid_until: date } };
   });
 }
@@ -44,7 +44,7 @@ export function membersCsv(members: Member[]): string {
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const status: Record<string, string> = { active: "פעילה", pending: "ממתינה", blocked: "חסומה" };
-  const rows = [["שם", "טלפון", "אימייל", "שם משתמש", "סטטוס", "כרטיסייה", "כניסות שנשארו", "מתוך", "בתוקף מ", "בתוקף עד", "מצב כרטיסייה"]];
+  const rows = [["שם", "טלפון", "אימייל", "שם משתמש", "סטטוס", "כרטיסייה", "כניסות שנותרו", "מתוך", "בתוקף מ", "בתוקף עד", "מצב כרטיסייה"]];
   for (const m of members) {
     const cards = m.entitlements.length ? m.entitlements : [null];
     for (const c of cards)

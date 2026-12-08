@@ -125,7 +125,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Loading({ label = "טוען…" }: { label?: string }) {
+export function Loading({ label = "בטעינה…" }: { label?: string }) {
   return (
     <div className="loading" role="status" aria-live="polite">
       {label}

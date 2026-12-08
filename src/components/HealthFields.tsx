@@ -54,13 +54,13 @@ export function HealthFields({ a, set, errors, idPrefix = "hf" }: {
       {text("email", "אימייל (לא חובה)", { type: "email", ltr: true, auto: "email" })}
 
       <h2>תרגול ובריאות</h2>
-      {yesNo("practiced_before", "תרגלת יוגה בעבר?")}
-      {a.practiced_before === "yes" && text("practice_details", "איזה סוג יוגה, וכמה זמן?", { multiline: true })}
+      {yesNo("practiced_before", "האם תרגלת יוגה בעבר?")}
+      {a.practiced_before === "yes" && text("practice_details", "איזה סוג יוגה, ולמשך כמה זמן?", { multiline: true })}
 
       {HEALTH_QUESTIONS.map((q) => (
         <div key={q.key} className="stack-sm">
           {yesNo(q.key, q.label)}
-          {a[q.key] === "yes" && text(`${q.key}_details`, "תרצו לפרט? (לא חובה)", { multiline: true })}
+          {a[q.key] === "yes" && text(`${q.key}_details`, "פירוט (לא חובה)", { multiline: true })}
         </div>
       ))}
     </>

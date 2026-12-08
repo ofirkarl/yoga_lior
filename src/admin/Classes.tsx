@@ -78,7 +78,7 @@ export function Classes() {
     setBusy(true);
     try {
       const n = await api.cancelSession(cancelling.id, reason.trim());
-      toast(n === 0 ? "השיעור בוטל." : `השיעור בוטל, והכניסה חזרה ל-${n} נרשמים.`);
+      toast(n === 0 ? "השיעור בוטל." : `השיעור בוטל, והכניסות הוחזרו ל-${n} נרשמים.`);
       setCancelling(null);
       setReason("");
       await load();
@@ -99,7 +99,7 @@ export function Classes() {
   }
 
   async function removeBooking(bookingId: string, name: string) {
-    if (!(await ask({ title: `הסרת ${name} מהשיעור`, message: "הכניסה תחזור לכרטיסייה שלה.", confirm: "הסרה", danger: true }))) return;
+    if (!(await ask({ title: `הסרת ${name} מהשיעור`, message: "הכניסה תוחזר לכרטיסייה.", confirm: "הסרה", danger: true }))) return;
     try {
       await api.cancelBooking(bookingId);
       toast("ההרשמה בוטלה והכניסה הוחזרה.");
@@ -151,7 +151,7 @@ export function Classes() {
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       {sessions === null ? <Loading /> : byDay.length === 0 ? (
-        <p className="empty">{view === "workshops" ? "אין סדנאות בטווח הזה. סדנה חדשה נפתחת בכפתור הפלוס למעלה." : "אין שיעורים בטווח הזה."}</p>
+        <p className="empty">{view === "workshops" ? "אין סדנאות בטווח זה. ניתן להוסיף סדנה חדשה בכפתור הפלוס שלמעלה." : "אין שיעורים בטווח זה."}</p>
       ) : byDay.map(([k, list]) => (
         <section key={k} aria-labelledby={`d-${k}`}>
           <h2 className="day-title" id={`d-${k}`}>{formatDay(list[0].starts_at)}</h2>
@@ -173,7 +173,7 @@ export function Classes() {
                 <h3 id={`s-${s.id}`} className="class-title">{s.title}</h3>
                 {s.kind === "workshop" && <span className="tag">סדנה</span>}
                 {cancelled && s.cancel_reason && <p className="row-sub">סיבה: {s.cancel_reason}</p>}
-                {low && <p className="deadline">עוד {s.min_participants - live.length} למינימום · החלטה עד {formatDeadline(s.cancel_deadline)}</p>}
+                {low && <p className="deadline">חסרים {s.min_participants - live.length} למינימום · החלטה עד {formatDeadline(s.cancel_deadline)}</p>}
 
                 {!cancelled && (live.length > 0 || wait.length > 0 || late.length > 0) && (
                   <ul className="roster" aria-label={`נרשמים ל${s.title}`}>
@@ -200,7 +200,7 @@ export function Classes() {
                     ))}
                   </ul>
                 )}
-                {!cancelled && live.length === 0 && wait.length === 0 && <p className="row-sub">{past ? "לא היו נרשמים." : "אין עדיין הרשמות."}</p>}
+                {!cancelled && live.length === 0 && wait.length === 0 && <p className="row-sub">{past ? "לא היו נרשמים." : "טרם התקבלו הרשמות."}</p>}
 
                 {!cancelled && !past && (
                   <div className="btn-row">
@@ -225,13 +225,13 @@ export function Classes() {
           <div className="stack">
             <p><strong>{cancelling.title}</strong><br />{formatDay(cancelling.starts_at)}, {formatTime(cancelling.starts_at)}</p>
             <p className="notice notice--info">
-              הכניסה תחזור לכרטיסייה של כל מי שנרשם, והשיעור יסומן אצלו כמבוטל.
+              הכניסה תוחזר לכרטיסייה של כל הנרשמים, והשיעור יסומן אצלם כמבוטל.
             </p>
-            <Field label="סיבה (תוצג למתאמנים)">
+            <Field label="סיבה (תוצג לתלמידים ולתלמידות)">
               {({ id }) => <input id={id} className="input" value={reason} onChange={(e) => setReason(e.target.value)} />}
             </Field>
             <div className="btn-row">
-              <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>{busy ? "רגע…" : "ביטול השיעור"}</button>
+              <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>{busy ? "רק רגע…" : "ביטול השיעור"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setCancelling(null)} disabled={busy}>חזרה</button>
             </div>
           </div>
@@ -241,7 +241,7 @@ export function Classes() {
         <div className="btn-row" style={{ marginTop: 0 }}>
           <button type="button" className="btn btn--secondary" onClick={generate}>פתיחת שיעורים לחודש הקרוב</button>
         </div>
-        <p className="row-sub" style={{ margin: "8px 4px 0" }}>שיעורים קבועים נפתחים לבד כל לילה, לחודש קדימה.</p>
+        <p className="row-sub" style={{ margin: "8px 4px 0" }}>שיעורים קבועים נפתחים אוטומטית מדי לילה, לחודש קדימה.</p>
 
         <Collapse id="cls-single" title="עריכת שיעור בודד" meta={`${upcoming.length} קרובים`}>
           <div className="card">

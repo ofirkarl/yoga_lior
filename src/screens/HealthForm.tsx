@@ -60,8 +60,8 @@ export function HealthForm({ profile, onDone, onCancel }: { profile: Profile; on
         <h1>הצהרת בריאות</h1>
         <p>
           {hadBefore
-            ? "התשובות הקודמות כבר ממולאות. כדאי לעבור עליהן ולעדכן מה שהשתנה. רק ליאור רואה את התשובות."
-            : "פעם אחת, לפני השיעור הראשון. רק ליאור רואה את התשובות."}
+            ? "התשובות הקודמות כבר ממולאות. מומלץ לעבור עליהן ולעדכן את מה שהשתנה. רק ליאור רואה את התשובות."
+            : "ממלאים פעם אחת, לפני השיעור הראשון. רק ליאור רואה את התשובות."}
         </p>
       </div>
 
@@ -91,7 +91,7 @@ export function HealthForm({ profile, onDone, onCancel }: { profile: Profile; on
           {busy ? "בשליחה…" : hadBefore ? "שמירת ההצהרה המעודכנת" : "שליחת ההצהרה"}
         </button>
         {onCancel && (
-          <button type="button" className="btn btn--ghost btn--block" onClick={onCancel} disabled={busy}>חזרה בלי שינוי</button>
+          <button type="button" className="btn btn--ghost btn--block" onClick={onCancel} disabled={busy}>חזרה ללא שינוי</button>
         )}
       </form>
     </main>

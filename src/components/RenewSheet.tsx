@@ -50,22 +50,22 @@ export function RenewSheet({ card, onClose, onOther }: { card: Entitlement | nul
     <Sheet open={!!card} onClose={() => !busy && onClose()} title="זו הייתה הכניסה האחרונה">
       {card && (
         <div className="stack">
-          <p style={{ margin: 0 }}>ההרשמה לשיעור נקלטה.</p>
+          <p style={{ margin: 0 }}>ההרשמה לשיעור התקבלה.</p>
           <div className="renew-card">
             <p className="card-kind">{card.title}</p>
             <p className="renew-used">כל הכניסות נוצלו</p>
           </div>
-          <p style={{ margin: 0 }}>כדי להמשיך להירשם לשיעורים, אפשר לחדש עכשיו.</p>
+          <p style={{ margin: 0 }}>כדי להמשיך להירשם לשיעורים, ניתן לחדש את הכרטיסייה כעת.</p>
           {error && <p className="notice notice--error" role="alert">{error}</p>}
-          {same === undefined ? <p className="quiet" style={{ margin: 0 }}>טוען…</p> : same ? (
+          {same === undefined ? <p className="quiet" style={{ margin: 0 }}>בטעינה…</p> : same ? (
             <button type="button" className="btn btn--primary btn--block" onClick={renew} disabled={busy}>
-              {busy ? "פותחים את דף התשלום…" : <>חידוש הכרטיסייה · {formatMoney(same.price_ils)}</>}
+              {busy ? "דף התשלום נפתח…" : <>חידוש הכרטיסייה · {formatMoney(same.price_ils)}</>}
             </button>
           ) : null}
           <button type="button" className={`btn ${same ? "btn--secondary" : "btn--primary"} btn--block`} onClick={() => { onClose(); onOther(); }} disabled={busy}>
             {same ? "בחירת מוצר אחר" : "בחירת כרטיסייה"}
           </button>
-          <button type="button" className="btn btn--ghost btn--block" onClick={onClose} disabled={busy}>לא עכשיו</button>
+          <button type="button" className="btn btn--ghost btn--block" onClick={onClose} disabled={busy}>לא כעת</button>
         </div>
       )}
     </Sheet>

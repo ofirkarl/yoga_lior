@@ -77,7 +77,7 @@ function Gate() {
     return (
       <main id="main" className="page page--plain">
         <p className="notice notice--error" role="alert">{error}</p>
-        <button type="button" className="btn btn--primary btn--block" onClick={loadProfile}>ניסיון נוסף</button>
+        <button type="button" className="btn btn--primary btn--block" onClick={loadProfile}>לנסות שוב</button>
       </main>
     );
   if (!profile || hasHealth === null) return <Loading />;

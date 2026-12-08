@@ -104,9 +104,9 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
         toast(
           res.status === "waitlist"
             ? autoEnroll
-              ? "ההרשמה לרשימת ההמתנה נקלטה. כשיתפנה מקום, היא תושלם אוטומטית."
-              : "ההרשמה לרשימת ההמתנה נקלטה. כשיתפנה מקום תגיע הודעה."
-            : pending.mode === "zoom" ? `ההרשמה ל${pending.item.title} בזום נקלטה.` : "המקום שלך שמור.",
+              ? "נרשמת לרשימת ההמתנה. כשיתפנה מקום, ההרשמה תושלם אוטומטית."
+              : "נרשמת לרשימת ההמתנה. כשיתפנה מקום, תישלח אלייך הודעה."
+            : pending.mode === "zoom" ? `ההרשמה ל${pending.item.title} בזום התקבלה.` : "המקום שלך שמור.",
         );
       } else {
         const res = await api.cancelBooking(pending.item.my_booking_id!);
@@ -121,10 +121,10 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
         setNeedsCard(true);
         setActionError(
           code === "workshop_ticket_required"
-            ? "לשיעור הזה נכנסים עם כרטיס מיוחד."
+            ? "הכניסה לשיעור זה היא בכרטיס ייעודי."
             : pending.action === "book" && pending.mode === "zoom"
               ? "אין כרגע כרטיסייה בתוקף לשיעורי זום."
-              : "אין כרגע כרטיסייה בתוקף לשיעור הזה.",
+              : "אין כרגע כרטיסייה בתוקף לשיעור זה.",
         );
       } else {
         setActionError(errorMessage(e));
@@ -180,14 +180,14 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
       {loadError && (
         <div className="notice notice--error" role="alert">
           {loadError}{" "}
-          <button type="button" className="btn btn--secondary" onClick={load}>ניסיון נוסף</button>
+          <button type="button" className="btn btn--secondary" onClick={load}>לנסות שוב</button>
         </div>
       )}
 
       {items === null ? (
-        <Loading label="טוען את השיעורים…" />
+        <Loading label="השיעורים בטעינה…" />
       ) : weekDays.length === 0 ? (
-        !loadError && <p className="empty">{items.length === 0 ? "אין שיעורים פתוחים בחודש הקרוב." : "אין שיעורים בשבוע הזה."}</p>
+        !loadError && <p className="empty">{items.length === 0 ? "אין שיעורים פתוחים בחודש הקרוב." : "אין שיעורים השבוע."}</p>
       ) : (
         <ol className="week">
           {weekDays.map((k) => {
@@ -225,15 +225,15 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
       >
         {pending && <ConfirmBody pending={pending} />}
         {pending?.action === "book" && lastCard && !(pending.mode === "studio" && isFull(pending.item)) && (
-          <p className="notice notice--info" style={{ marginTop: ".75rem" }}>זו הכניסה האחרונה בכרטיסייה. אחרי ההרשמה אפשר יהיה לחדש אותה.</p>
+          <p className="notice notice--info" style={{ marginTop: ".75rem" }}>זו הכניסה האחרונה בכרטיסייה. לאחר ההרשמה ניתן יהיה לחדש אותה.</p>
         )}
         {pending?.action === "book" && pending.mode === "studio" && isFull(pending.item) && (
           <label className="checkbox-line" style={{ marginTop: ".75rem" }}>
             <input type="checkbox" checked={autoEnroll} onChange={(e) => setAutoEnroll(e.target.checked)} />
             <span>
-              להירשם אוטומטית כשמתפנה מקום
+              הרשמה אוטומטית כשמתפנה מקום
               <span className="row-sub" style={{ display: "block" }}>
-                ההרשמה תושלם מיד, והכניסה תירד מהכרטיסייה גם אם זה קורה סמוך לשיעור.
+                ההרשמה תושלם מיד, והכניסה תנוכה מהכרטיסייה גם אם הדבר קורה סמוך לשיעור.
               </span>
             </span>
           </label>
@@ -256,7 +256,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
             onClick={confirm}
             disabled={busy}
           >
-            {busy ? "רגע…"
+            {busy ? "רק רגע…"
               : pending?.action === "cancel"
                 ? pending.item.my_status === "waitlist" ? "יציאה מהרשימה" : "ביטול ההרשמה"
                 : pending && isFull(pending.item) && pending.mode === "studio" ? "הצטרפות לרשימה" : "הרשמה"}
@@ -285,14 +285,14 @@ function ConfirmBody({ pending }: { pending: Pending }) {
     </div>
   );
   if (pending.action === "cancel") {
-    if (it.my_status === "waitlist") return <>{head}<p className="quiet">היציאה מהרשימה לא משפיעה על הכרטיסייה.</p></>;
+    if (it.my_status === "waitlist") return <>{head}<p className="quiet">היציאה מהרשימה אינה משפיעה על הכרטיסייה.</p></>;
     return (
       <>
         {head}
         <p className="quiet">
           {deadlinePassed(it)
-            ? "מועד הביטול ללא חיוב עבר, לכן הכניסה לא תחזור לכרטיסייה."
-            : "הכניסה תחזור לכרטיסייה."}
+            ? "מועד הביטול ללא חיוב חלף, ולכן הכניסה לא תוחזר לכרטיסייה."
+            : "הכניסה תוחזר לכרטיסייה."}
         </p>
       </>
     );
@@ -301,8 +301,8 @@ function ConfirmBody({ pending }: { pending: Pending }) {
     return (
       <>
         {head}
-        <p>השיעור מלא. כשמתפנה מקום, מי שבתור מקבלים הודעה לפי הסדר, עם זמן קצוב להירשם.</p>
-        <p className="quiet">כדי לא לפספס, אפשר להפעיל התראות בלשונית "הכרטיסייה".</p>
+        <p>השיעור מלא. כשמתפנה מקום, הממתינים בתור מקבלים הודעה לפי הסדר, עם זמן מוגבל להירשם.</p>
+        <p className="quiet">כדי לא להחמיץ, מומלץ להפעיל התראות בלשונית "הכרטיסייה".</p>
       </>
     );
   }
@@ -310,7 +310,7 @@ function ConfirmBody({ pending }: { pending: Pending }) {
     <>
       {head}
       <p className="quiet">
-        {deadlinePassed(it) ? "מועד הביטול ללא חיוב כבר עבר." : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}.</>}
+        {deadlinePassed(it) ? "מועד הביטול ללא חיוב חלף." : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}.</>}
       </p>
     </>
   );
@@ -329,7 +329,7 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
   const state = cancelled ? "השיעור בוטל"
     : mine === "booked" ? (it.my_mode === "zoom" ? "ההרשמה שלך בזום" : "המקום שלך שמור")
     : mine === "waitlist" ? "ברשימת ההמתנה"
-    : mine === "late_cancel" ? "ההרשמה בוטלה אחרי מועד הביטול"
+    : mine === "late_cancel" ? "ההרשמה בוטלה לאחר מועד הביטול"
     : full ? "השיעור מלא" : null;
 
   return (
@@ -370,9 +370,9 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
       )}
 
       {!cancelled && !offer && mine === "booked" && (
-        <p className="fold-note">{deadlinePassed(it) ? "מועד הביטול ללא חיוב עבר" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</p>
+        <p className="fold-note">{deadlinePassed(it) ? "מועד הביטול ללא חיוב חלף" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</p>
       )}
-      {!cancelled && !offer && mine === "waitlist" && <p className="fold-note">כשיתפנה מקום תגיע הודעה</p>}
+      {!cancelled && !offer && mine === "waitlist" && <p className="fold-note">כשיתפנה מקום, תישלח הודעה</p>}
 
       {canPick && it.zoom_enabled && (
         <button type="button" className="text-btn fold-zoom" onClick={() => onBook("zoom")}>

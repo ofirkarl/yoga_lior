@@ -13,7 +13,7 @@ const sameRules = (a: ClassRules, b: ClassRules) =>
   a.auto === b.auto && a.min === b.min && a.morningTime === b.morningTime && a.eveningHours === b.eveningHours;
 
 function minutesText(m: number): string {
-  if (m === 0) return "בלי (התור ממשיך עד תחילת השיעור)";
+  if (m === 0) return "ללא (התור נמשך עד תחילת השיעור)";
   if (m === 60) return "שעה";
   if (m === 90) return "שעה וחצי";
   if (m === 120) return "שעתיים";
@@ -24,13 +24,13 @@ function minutesText(m: number): string {
 
 /** הגדרות רשימת ההמתנה: כמה זמן מקום שמור, ומתי עוברים להודעה לכולן */
 const NOTIFY_KEYS: { key: string; who: "admin" | "member"; label: string; hint?: string }[] = [
-  { key: "signup", who: "admin", label: "בקשת הצטרפות חדשה", hint: "מישהו נרשם עם Google ומחכה לאישור שלך בלשונית לקוחות. עד האישור הוא לא יכול להירשם לשיעורים." },
-  { key: "order", who: "admin", label: "הזמנה חדשה שממתינה לתשלום", hint: "מתאמן בחר מוצר בחנות ועוד לא שילם. שימושי בעיקר כשהתשלום באפליקציה כבוי ומתאמים תשלום בוואטסאפ." },
-  { key: "paid", who: "admin", label: "תשלום התקבל באפליקציה", hint: "מתאמן שילם בדף של מורנינג והכרטיסייה נפתחה לו לבד. אין צורך לעשות כלום." },
-  { key: "auto_cancel", who: "admin", label: "שיעור בוטל אוטומטית", hint: "לפי ההגדרה ב\"קיום שיעור\"." },
-  { key: "waitlist", who: "member", label: "התפנה מקום מרשימת ההמתנה", hint: "בלי ההתראה, מתאמנת תראה את המקום רק כשתפתח את האפליקציה." },
-  { key: "cancelled", who: "member", label: "שיעור שהיא רשומה אליו בוטל" },
-  { key: "moved", who: "member", label: "שינוי מועד לשיעור שהיא רשומה אליו" },
+  { key: "signup", who: "admin", label: "בקשת הצטרפות חדשה", hint: "הצטרפות חדשה עם Google ממתינה לאישורך בלשונית \"לקוחות\". עד לאישור, לא ניתן להירשם לשיעורים." },
+  { key: "order", who: "admin", label: "הזמנה חדשה שממתינה לתשלום", hint: "מוצר נבחר בחנות והתשלום טרם בוצע. שימושי בעיקר כשהתשלום באפליקציה כבוי והתשלום מתואם בוואטסאפ." },
+  { key: "paid", who: "admin", label: "תשלום התקבל באפליקציה", hint: "התשלום בוצע בדף של מורנינג, והכרטיסייה נפתחה אוטומטית. אין צורך בפעולה נוספת." },
+  { key: "auto_cancel", who: "admin", label: "שיעור בוטל אוטומטית", hint: "בהתאם להגדרה ב\"קיום שיעור\"." },
+  { key: "waitlist", who: "member", label: "התפנה מקום מרשימת ההמתנה", hint: "ללא ההתראה, המקום יוצג לתלמידים ולתלמידות רק בפתיחת האפליקציה." },
+  { key: "cancelled", who: "member", label: "ביטול שיעור שיש בו הרשמה" },
+  { key: "moved", who: "member", label: "שינוי מועד בשיעור שיש בו הרשמה" },
 ];
 
 export function WaitlistSettings() {
@@ -111,22 +111,22 @@ export function WaitlistSettings() {
     <section aria-labelledby="wl-settings">
       <div className="section-title"><h2 id="wl-settings">כללי</h2></div>
       <div className="card settings-panel">
-      <Collapse id="set-ann" variant="group" title="הודעה למתאמנים" meta={!savedAnn.text ? "אין" : savedAnn.on === false ? "כבויה" : "מוצגת"}>
+      <Collapse id="set-ann" variant="group" title="הודעה לתלמידים ולתלמידות" meta={!savedAnn.text ? "אין" : savedAnn.on === false ? "כבויה" : "מוצגת"}>
         <div className="stack">
           <label className="checkbox-line">
             <input type="checkbox" checked={ann.on !== false} onChange={(e) => setAnn({ ...ann, on: e.target.checked })} />
             <span>
-              להציג את ההודעה למתאמנים
-              <span className="row-sub" style={{ display: "block" }}>כשהמתג כבוי ההודעה לא מוצגת, והטקסט נשמר לפעם הבאה.</span>
+              הצגת ההודעה לתלמידים ולתלמידות
+              <span className="row-sub" style={{ display: "block" }}>כשהמתג כבוי ההודעה אינה מוצגת, והטקסט נשמר לפעם הבאה.</span>
             </span>
           </label>
-          <Field label="הודעה שמופיעה בראש לוח השיעורים" hint="למשל חופשה, שינוי שעות או סדנה מיוחדת.">
+          <Field label="הודעה המופיעה בראש לוח השיעורים" hint="למשל חופשה, שינוי שעות או סדנה מיוחדת.">
             {({ id, describedBy }) => (
               <textarea id={id} className="input" rows={3} maxLength={500} value={ann.text ?? ""} aria-describedby={describedBy}
                 onChange={(e) => setAnn({ ...ann, text: e.target.value })} />
             )}
           </Field>
-          <Field label="להציג עד (לא חובה)" hint="אחרי התאריך הזה ההודעה יורדת לבד.">
+          <Field label="להציג עד (לא חובה)" hint="לאחר תאריך זה ההודעה תוסר אוטומטית.">
             {({ id, describedBy }) => (
               <input id={id} className="input input--ltr" type="date" value={ann.until ?? ""} aria-describedby={describedBy}
                 onChange={(e) => setAnn({ ...ann, until: e.target.value })} />
@@ -137,12 +137,12 @@ export function WaitlistSettings() {
       <Collapse id="set-notify" variant="group" title="התראות לטלפון" meta={`${NOTIFY_KEYS.filter(({ key }) => savedNotify[key] !== false).length} מתוך ${NOTIFY_KEYS.length} פעילות`}>
         <div className="stack">
           <p style={{ margin: 0 }}>
-            אלה התראות של האפליקציה שקופצות בטלפון (כמו הודעה מוואטסאפ), לא SMS ולא מייל. הן מגיעות רק למי שהוסיף את
-            האפליקציה למסך הבית ואישר התראות. אצלך: בחדר הבקרה, בכרטיס "התראות לטלפון". כאן בוחרים אילו סוגים יוצאים.
+            אלה התראות של האפליקציה המופיעות בטלפון (כמו הודעת וואטסאפ), ואינן SMS או מייל. הן מגיעות רק למי שהוסיף את
+            האפליקציה למסך הבית ואישר התראות. אצלך: בחדר הבקרה, בכרטיס "התראות לטלפון". כאן ניתן לבחור אילו סוגים יישלחו.
           </p>
           {(["admin", "member"] as const).map((who) => (
             <fieldset key={who} className="notify-group">
-              <legend>{who === "admin" ? "לליאור" : "למתאמנות"}</legend>
+              <legend>{who === "admin" ? "לליאור" : "לתלמידים ולתלמידות"}</legend>
               {NOTIFY_KEYS.filter((n) => n.who === who).map((n) => (
                 <label key={n.key} className="checkbox-line">
                   <input type="checkbox" checked={on(n.key)} onChange={(e) => setNotify({ ...notify, [n.key]: e.target.checked })} />
@@ -160,8 +160,8 @@ export function WaitlistSettings() {
         <Collapse id="set-pay" variant="group" title="תשלום באפליקציה" meta={pay.on ? "פעיל" : "כבוי"}>
         <div className="stack">
           <p style={{ margin: 0 }}>
-            מתאמנים משלמים בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay, Google Pay), מורנינג מפיקה מסמך ושולחת אותו,
-            והכרטיסייה נפתחת לבד. כשזה כבוי, הזמנות מתואמות בוואטסאפ ומאושרות ידנית כמו היום.
+            התלמידים והתלמידות משלמים בדף מאובטח של מורנינג (אשראי, ביט, Apple Pay, Google Pay), מורנינג מפיקה מסמך ושולחת אותו,
+            והכרטיסייה נפתחת אוטומטית. כשהאפשרות כבויה, ההזמנות מתואמות בוואטסאפ ומאושרות ידנית.
           </p>
           <Field label="סוג המסמך שיופק">
             {({ id }) => (
@@ -180,27 +180,27 @@ export function WaitlistSettings() {
               setTesting(false);
             }
           }}>
-            {testing ? "פותחים את דף התשלום…" : "תשלום בדיקה של 1 ₪"}
+            {testing ? "דף התשלום נפתח…" : "תשלום בדיקה של 1 ₪"}
           </button>
           <p className="row-sub" style={{ margin: 0 }}>
-            הבדיקה מחייבת 1 ₪ אמיתי ומפיקה מסמך אמיתי במורנינג. אחרי הבדיקה אפשר להפיק זיכוי במורנינג.
+            הבדיקה מחייבת 1 ₪ בפועל ומפיקה מסמך אמיתי במורנינג. לאחר הבדיקה ניתן להפיק זיכוי במורנינג.
           </p>
           <label className="checkbox-line">
             <input type="checkbox" checked={pay.on} onChange={(e) => setPay({ ...pay, on: e.target.checked })} />
-            <span>להפעיל תשלום באפליקציה למתאמנים</span>
+            <span>הפעלת תשלום באפליקציה</span>
           </label>
         </div>
         </Collapse>
       )}
       {rules && (
-        <Collapse id="set-rules" variant="group" title="קיום שיעור" meta={rules.auto ? `מינימום ${rules.min}` : "ביטול אוטומטי כבוי"}>
+        <Collapse id="set-rules" variant="group" title="קיום שיעור" meta={rules.auto ? `מינימום ${rules.min}` : "הביטול האוטומטי מושבת"}>
         <div className="stack">
           <label className="checkbox-line">
             <input type="checkbox" checked={rules.auto} onChange={(e) => setRules({ ...rules, auto: e.target.checked })} />
             <span>
-              לבטל שיעור אוטומטית כשאין מספיק נרשמים
+              ביטול אוטומטי של שיעור כשאין מספיק נרשמים
               <span className="row-sub" style={{ display: "block" }}>
-                הכניסות חוזרות לכרטיסיות, ומי שהיו רשומים מקבלים הודעה. בכל שיעור אפשר לבחור "לא לבטל".
+                הכניסות יוחזרו לכרטיסיות, והנרשמים יקבלו הודעה. בכל שיעור ניתן לבחור "קיום ללא מינימום".
               </span>
             </span>
           </label>
@@ -211,14 +211,14 @@ export function WaitlistSettings() {
               </select>
             )}
           </Field>
-          <Field label="שיעור בוקר: עד מתי צריכים להירשם" hint="בערב שלפני השיעור.">
+          <Field label="שיעור בוקר: מועד אחרון להרשמה" hint="בערב שלפני השיעור.">
             {({ id, describedBy }) => (
               <select id={id} className="select" value={rules.morningTime} aria-describedby={describedBy} onChange={(e) => setRules({ ...rules, morningTime: e.target.value })}>
                 {(MORNING.includes(rules.morningTime) ? MORNING : [rules.morningTime, ...MORNING]).map((t) => <option key={t} value={t}>עד {t}</option>)}
               </select>
             )}
           </Field>
-          <Field label="שיעור ערב: עד מתי צריכים להירשם" hint="זה גם המועד האחרון של מתאמנים לביטול בלי חיוב. השינוי חל על שיעורים שהמועד שלהם עוד לא עבר.">
+          <Field label="שיעור ערב: מועד אחרון להרשמה" hint="זהו גם המועד האחרון לביטול ללא חיוב. השינוי חל על שיעורים שמועדם טרם חלף.">
             {({ id, describedBy }) => (
               <select id={id} className="select" value={rules.eveningHours} aria-describedby={describedBy} onChange={(e) => setRules({ ...rules, eveningHours: Number(e.target.value) })}>
                 {(EVENING.includes(rules.eveningHours) ? EVENING : [rules.eveningHours, ...EVENING]).map((h) => (
@@ -232,15 +232,15 @@ export function WaitlistSettings() {
       )}
       <Collapse id="set-wait" variant="group" title="רשימת המתנה" meta={minutesText(hold)}>
       <div className="stack">
-        <p style={{ margin: 0 }}>כשמתפנה מקום בשיעור מלא, מי שראשון בתור מקבל הודעה, והמקום נשמר לזמן קצוב. אם אין אישור, הוא עובר לבא בתור.</p>
-        <Field label="כמה זמן המקום נשמר">
+        <p style={{ margin: 0 }}>כשמתפנה מקום בשיעור מלא, הראשון בתור מקבל הודעה, והמקום נשמר עבורו לזמן קצוב. אם לא יתקבל אישור, המקום יועבר לבא בתור.</p>
+        <Field label="משך שמירת המקום">
           {({ id }) => (
             <select id={id} className="select" value={hold} onChange={(e) => setHold(Number(e.target.value))}>
               {HOLD.map((m) => <option key={m} value={m}>{minutesText(m)}</option>)}
             </select>
           )}
         </Field>
-        <Field label="סמוך לשיעור, הודעה לכל הרשימה" hint="מהנקודה הזו לא שומרים מקום. כל הרשימה מקבלת הודעה, ומי שמאשר ראשון נכנס.">
+        <Field label="סמוך לשיעור, הודעה לכל הרשימה" hint="מנקודה זו המקום אינו נשמר. כל הרשימה מקבלת הודעה, והמקום יינתן למי שיאשר ראשון.">
           {({ id, describedBy }) => (
             <select id={id} className="select" value={open} aria-describedby={describedBy} onChange={(e) => setOpen(Number(e.target.value))}>
               {OPEN.map((m) => <option key={m} value={m}>{m === 0 ? minutesText(0) : `${minutesText(m)} לפני השיעור`}</option>)}
@@ -252,8 +252,8 @@ export function WaitlistSettings() {
       <Collapse id="set-contact" variant="group" title="יצירת קשר">
       <div className="stack">
         <Field label="טלפון לוואטסאפ על תשלומים" hint={savedPay?.on
-          ? "משמש רק כשהתשלום באפליקציה כבוי: אז מתאמן שמזמין כרטיסייה מקבל כפתור \"תיאום תשלום בוואטסאפ\" למספר הזה. כרגע התשלום באפליקציה פועל, ולכן מתאמנים לא רואים אותו."
-          : "מתאמן שמזמין כרטיסייה מקבל כפתור \"תיאום תשלום בוואטסאפ\" שפותח הודעה מוכנה למספר הזה. אפשר להשאיר ריק."} error={phoneOk ? undefined : "מספר טלפון לא תקין"}>
+          ? "משמש רק כשהתשלום באפליקציה כבוי: אז בהזמנת כרטיסייה יוצג כפתור \"תיאום תשלום בוואטסאפ\" למספר זה. כרגע התשלום באפליקציה פעיל, ולכן הכפתור אינו מוצג."
+          : "בהזמנת כרטיסייה יוצג כפתור \"תיאום תשלום בוואטסאפ\", שפותח הודעה מוכנה למספר זה. ניתן להשאיר ריק."} error={phoneOk ? undefined : "מספר הטלפון אינו תקין"}>
           {({ id, describedBy }) => (
             <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby={describedBy} aria-invalid={!phoneOk} />
           )}

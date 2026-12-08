@@ -46,7 +46,7 @@ export const formatMonth = (yyyyMm: string) => monthFmt.format(new Date(`${yyyyM
 /** "לפני 5 דקות", "אתמול" — לפיד הפעילות */
 export function timeAgo(iso: string): string {
   const diff = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (diff < 1) return "עכשיו";
+  if (diff < 1) return "כעת";
   if (diff < 60) return diff === 1 ? "לפני דקה" : `לפני ${diff} דקות`;
   const h = Math.round(diff / 60);
   if (h < 24) return h === 1 ? "לפני שעה" : h === 2 ? "לפני שעתיים" : `לפני ${h} שעות`;

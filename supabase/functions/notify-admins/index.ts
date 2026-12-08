@@ -1,4 +1,4 @@
-// Edge Function: שולחת התראות Push. למנהלות (הרשמה חדשה) ולמתאמנות (מקום שהתפנה ברשימת ההמתנה).
+// Edge Function: שולחת התראות Push. למנהלות (הרשמה חדשה) ולתלמידים ולתלמידות (מקום שהתפנה ברשימת ההמתנה).
 //
 // שתי דרכים לקרוא לה:
 //   1. מהטריגרים בבסיס הנתונים (pg_net), עם הכותרת x-notify-secret.
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       const who = (p.full_name || "").trim() || p.email || "משתמש חדש";
       payload = {
         title: "בקשת הצטרפות חדשה",
-        body: `${who}. הבקשה ממתינה לאישור שלך.`,
+        body: `${who}. הבקשה ממתינה לאישורך.`,
         url: "/?tab=members",
         tag: `signup-${body.user_id}`,
       };
@@ -131,8 +131,8 @@ Deno.serve(async (req) => {
           tag: `offer-${body.booking_id}`,
         }
         : {
-          title: "התפנה לך מקום בשיעור",
-          body: `${s.title}, ${when}. המקום שמור לך עד ${timeText(b.offer_expires_at)}.`,
+          title: "התפנה עבורך מקום בשיעור",
+          body: `${s.title}, ${when}. המקום שמור עבורך עד ${timeText(b.offer_expires_at)}.`,
           url: "/?tab=mine",
           tag: `offer-${body.booking_id}`,
         };
@@ -146,8 +146,8 @@ Deno.serve(async (req) => {
       const s = b?.session as unknown as { title: string; starts_at: string; status: string } | undefined;
       if (!b || !s || b.status !== "booked" || s.status !== "scheduled") return reply(200, { sent: 0, skipped: "not_booked" });
       payload = {
-        title: "נכנסת לשיעור",
-        body: `${s.title}, ${whenText(s.starts_at)}. התפנה מקום ונרשמת אוטומטית מרשימת ההמתנה. הכניסה ירדה מהכרטיסייה.`,
+        title: "ההרשמה לשיעור הושלמה",
+        body: `${s.title}, ${whenText(s.starts_at)}. התפנה מקום, וההרשמה מרשימת ההמתנה הושלמה אוטומטית. הכניסה נוכתה מהכרטיסייה.`,
         url: "/?tab=mine",
         tag: `autobook-${body.booking_id}`,
       };
@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
         .eq("id", body.order_id)
         .maybeSingle();
       if (!o || o.status !== "paid") return reply(200, { sent: 0, skipped: "not_paid" });
-      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "מתאמן";
+      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "לקוח";
       payload = {
         title: "תשלום התקבל",
         body: `${buyer}: ${o.title}, ${Number(o.amount_ils).toLocaleString("he-IL")} ₪. הכרטיסייה נפתחה.`,
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
         .eq("id", body.order_id)
         .maybeSingle();
       if (!o || o.status !== "pending") return reply(200, { sent: 0, skipped: "not_pending" });
-      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "מתאמן";
+      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "לקוח";
       payload = {
         title: "הזמנה חדשה",
         body: `${buyer}: ${o.title}, ${Number(o.amount_ils).toLocaleString("he-IL")} ₪. ממתינה לתשלום.`,
@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
         const booked = Number(body.booked) || 0;
         payload = {
           title: "שיעור בוטל אוטומטית",
-          body: `${s.title}, ${when}. ${booked === 0 ? "לא היו נרשמים." : booked === 1 ? "היה נרשם אחד, והכניסה חזרה לכרטיסייה." : `היו ${booked} נרשמים, והכניסות חזרו לכרטיסיות.`}`,
+          body: `${s.title}, ${when}. ${booked === 0 ? "לא היו נרשמים." : booked === 1 ? "היה נרשם אחד, והכניסה הוחזרה לכרטיסייה." : `היו ${booked} נרשמים, והכניסות הוחזרו לכרטיסיות.`}`,
           url: "/?tab=classes",
           tag: `cancel-${body.session_id}`,
         };
@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
           .eq("session_id", body.session_id).eq("status", "cancelled").gte("updated_at", since);
         payload = {
           title: "השיעור בוטל",
-          body: `${s.title}, ${when}. לא נרשמו מספיק משתתפים. אם נוצלה כניסה, היא חזרה לכרטיסייה.`,
+          body: `${s.title}, ${when}. לא נרשמו מספיק משתתפים. אם נוצלה כניסה, היא הוחזרה לכרטיסייה.`,
           url: "/?tab=mine",
           tag: `cancel-${body.session_id}`,
         };
@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
         const reason = (s.cancel_reason ?? "").trim();
         payload = {
           title: "השיעור בוטל",
-          body: `${s.title}, ${whenText(s.starts_at)}.${reason ? ` ${reason}.` : ""} אם נוצלה כניסה, היא חזרה לכרטיסייה.`,
+          body: `${s.title}, ${whenText(s.starts_at)}.${reason ? ` ${reason}.` : ""} אם נוצלה כניסה, היא הוחזרה לכרטיסייה.`,
           url: "/?tab=mine",
           tag: `cancel-${body.session_id}`,
         };
@@ -230,7 +230,7 @@ Deno.serve(async (req) => {
         const old = typeof body.old_starts_at === "string" ? body.old_starts_at : null;
         payload = {
           title: "שינוי מועד לשיעור",
-          body: `${s.title} עבר ל${whenText(s.starts_at)}${old ? ` (במקום ${whenText(old)})` : ""}. ההרשמה שלך נשארת. אם המועד החדש לא מתאים, אפשר לבטל באפליקציה.`,
+          body: `${s.title} הועבר ל${whenText(s.starts_at)}${old ? ` (במקום ${whenText(old)})` : ""}. ההרשמה שלך נשמרת. אם המועד החדש אינו מתאים, ניתן לבטל באפליקציה.`,
           url: "/?tab=mine",
           tag: `moved-${body.session_id}`,
         };
@@ -253,7 +253,7 @@ Deno.serve(async (req) => {
     if (body.event !== "test") return reply(400, { error: "unknown_event" });
     payload = {
       title: "ההתראות פועלות",
-      body: "מעכשיו יגיעו לכאן הודעות מהסטודיו.",
+      body: "מעתה יגיעו לכאן הודעות מהסטודיו.",
       url: "/",
       tag: "test",
     };

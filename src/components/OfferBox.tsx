@@ -22,7 +22,7 @@ export function OfferBox(props: {
     setBusy(true);
     try {
       await api.acceptOffer(props.bookingId);
-      toast(`ההרשמה ל${props.title} נקלטה.`);
+      toast(`ההרשמה ל${props.title} התקבלה.`);
       props.onDone();
     } catch (e) {
       toast(errorMessage(e));
@@ -35,14 +35,14 @@ export function OfferBox(props: {
   async function decline() {
     const ok = await ask({
       title: "ויתור על המקום",
-      message: "היציאה מרשימת ההמתנה תעביר את המקום לבא בתור.",
+      message: "היציאה מרשימת ההמתנה תעביר את המקום לממתינים הבאים בתור.",
       confirm: "ויתור",
     });
     if (!ok) return;
     setBusy(true);
     try {
       await api.declineOffer(props.bookingId);
-      toast("המקום הועבר לבא בתור. תודה על העדכון.");
+      toast("המקום הועבר לממתינים הבאים בתור. תודה על העדכון.");
       props.onDone();
     } catch (e) {
       toast(errorMessage(e));
@@ -56,15 +56,15 @@ export function OfferBox(props: {
       <p className="offer-title">{props.open ? "התפנה מקום בשיעור" : "התפנה לך מקום"}</p>
       <p style={{ margin: 0 }}>
         {props.open
-          ? "ההודעה נשלחה לכל הרשימה. המקום יינתן לפי סדר האישור."
-          : <>המקום שמור לך עד <strong>{formatDeadline(props.expiresAt)}</strong>. אחר כך הוא עובר לבאה בתור.</>}
+          ? "ההודעה נשלחה לכל הרשימה. המקום יינתן למי שיאשר ראשון."
+          : <>המקום שמור לך עד <strong>{formatDeadline(props.expiresAt)}</strong>. לאחר מכן הוא יועבר לממתינים הבאים בתור.</>}
       </p>
       {late && (
-        <p className="offer-note">מועד הביטול ללא חיוב כבר עבר, כך שהכניסה תנוצל גם במקרה של ביטול.</p>
+        <p className="offer-note">מועד הביטול ללא חיוב חלף, ולכן הכניסה תנוכה גם במקרה של ביטול.</p>
       )}
       <div className="btn-row">
         <button type="button" className="btn btn--primary" onClick={accept} disabled={busy}>
-          {busy ? "רגע…" : "להירשם"}
+          {busy ? "רק רגע…" : "להירשם"}
           <span className="visually-hidden"> ל{props.title}</span>
         </button>
         <button type="button" className="btn btn--ghost" onClick={decline} disabled={busy}>לוותר</button>

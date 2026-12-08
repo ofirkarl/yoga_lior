@@ -120,7 +120,7 @@ export function Shop() {
 
   async function remove() {
     if (!editing?.id) return;
-    if (!(await ask({ title: `מחיקת ${editing.d.name}`, message: "המוצר יימחק לגמרי. אפשר למחוק רק מוצר שעוד לא נמכר.", confirm: "מחיקה", danger: true }))) return;
+    if (!(await ask({ title: `מחיקת ${editing.d.name}`, message: "המוצר יימחק לצמיתות. ניתן למחוק רק מוצר שטרם נמכר.", confirm: "מחיקה", danger: true }))) return;
     setBusy(true);
     try {
       await api.deleteProduct(editing.id);
@@ -154,14 +154,14 @@ export function Shop() {
     if (!input) return;
     try {
       await api.saveProduct(p.id, input);
-      toast(p.active ? "המוצר הוסר מהמדף. אפשר להחזיר אותו בכל רגע." : "המוצר חזר למדף.");
+      toast(p.active ? "המוצר הוסר מהמדף. ניתן להחזיר אותו בכל עת." : "המוצר הוחזר למדף.");
       await load();
     } catch (err) {
       toast(errorMessage(err));
     }
   }
 
-  if (items === null) return <Loading label="טוען את המדף…" />;
+  if (items === null) return <Loading label="המדף בטעינה…" />;
   const d = editing?.d;
   const set = (patch: Partial<Draft>) => editing && setEditing({ ...editing, d: { ...editing.d, ...patch } });
   const valid = d ? toInput(d) !== null : false;
@@ -172,7 +172,7 @@ export function Shop() {
     <main id="main" className="page">
       <div className="page-header">
         <h1>חנות</h1>
-        <p>מה שעל המדף הוא מה שמתאמנים יכולים לקנות באפליקציה. אפשר להוסיף, לשנות מחיר, להסתיר ולסדר.</p>
+        <p>המוצרים שעל המדף הם מה שהתלמידים והתלמידות יכולים לרכוש באפליקציה. ניתן להוסיף, לשנות מחיר, להסתיר ולסדר.</p>
       </div>
       <button type="button" className="btn btn--primary btn--block" onClick={() => setEditing({ id: null, d: { ...EMPTY } })}>
         מוצר חדש
@@ -180,7 +180,7 @@ export function Shop() {
       <p className="row-sub" style={{ margin: "8px 4px 0" }}>כרטיסים לסדנאות נוצרים ונערכים בעורך הסדנה, בלשונית "שיעורים", תחת "סדנאות".</p>
 
       {items.length === 0 ? (
-        <p className="empty">המדף ריק. אפשר להתחיל ממוצר חדש.</p>
+        <p className="empty">המדף ריק. ניתן להתחיל בהוספת מוצר חדש.</p>
       ) : (
         <ul className="shelf">
           {items.map((p, i) => (
@@ -202,10 +202,10 @@ export function Shop() {
                   {p.active ? "הסתרה" : "החזרה למדף"}<span className="visually-hidden"> {p.name}</span>
                 </button>
                 <span className="shelf-order">
-                  <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`להזיז את ${p.name} למעלה`} title="למעלה">
+                  <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`הזזת ${p.name} למעלה`} title="למעלה">
                     <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
-                  <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={`להזיז את ${p.name} למטה`} title="למטה">
+                  <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={`הזזת ${p.name} למטה`} title="למטה">
                     <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </span>
@@ -221,7 +221,7 @@ export function Shop() {
             <Field label="שם המוצר במדף">
               {({ id }) => <input id={id} className="input" value={d.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} required />}
             </Field>
-            <Field label="תיאור קצר (לא חובה)" hint="מופיע למתאמנים מתחת לשם.">
+            <Field label="תיאור קצר (לא חובה)" hint="יוצג לתלמידים ולתלמידות מתחת לשם.">
               {({ id, describedBy }) => (
                 <textarea id={id} className="input" rows={2} maxLength={400} value={d.description} aria-describedby={describedBy}
                   onChange={(e) => set({ description: e.target.value })} />
@@ -231,7 +231,7 @@ export function Shop() {
               {({ id }) => <input id={id} className="input input--ltr" inputMode="decimal" value={d.price} onChange={(e) => set({ price: e.target.value })} required />}
             </Field>
 
-            <Field label="למה המוצר נותן כניסה" hint={d.session_id ? "רק מי שקנה יוכל להירשם לשיעור הזה, וכרטיסיות רגילות לא יעבדו בו." : undefined}>
+            <Field label="הכניסות שהמוצר מעניק" hint={d.session_id ? "רק מי שרכש את המוצר יוכל להירשם לשיעור זה, וכרטיסיות רגילות לא יתקבלו בו." : undefined}>
               {({ id, describedBy }) => (
                 <select id={id} className="select" value={d.session_id} aria-describedby={describedBy} onChange={(e) => set({ session_id: e.target.value })}>
                   <option value="">לכל השיעורים הרגילים</option>
@@ -268,7 +268,7 @@ export function Shop() {
                     </select>
                   )}
                 </Field>
-                <Field label="איפה משתתפים">
+                <Field label="אופן ההשתתפות">
                   {({ id }) => (
                     <select id={id} className="select" value={d.mode} onChange={(e) => set({ mode: e.target.value as AttendMode })}>
                       <option value="studio">בסטודיו</option>
@@ -280,18 +280,18 @@ export function Shop() {
             )}
             <label className="checkbox-line">
               <input type="checkbox" checked={d.once} onChange={(e) => set({ once: e.target.checked })} />
-              <span>אפשר לקנות פעם אחת בלבד לכל מתאמן (למשל שיעור ניסיון)</span>
+              <span>ניתן לרכוש פעם אחת בלבד לכל תלמיד או תלמידה (למשל שיעור ניסיון)</span>
             </label>
             <label className="checkbox-line">
               <input type="checkbox" checked={d.active} onChange={(e) => set({ active: e.target.checked })} />
-              <span>מוצג במדף למתאמנים</span>
+              <span>מוצג בחנות</span>
             </label>
 
             {editing?.id && (
-              <p className="row-sub" style={{ margin: 0 }}>שינוי מחיר או תוקף חל על רכישות מעכשיו. מי שכבר קנה שומר על מה שקנה.</p>
+              <p className="row-sub" style={{ margin: 0 }}>שינוי מחיר או תוקף חל על רכישות מעתה ואילך. רכישות קודמות נשארות ללא שינוי.</p>
             )}
             <div className="btn-row">
-              <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "שומרים…" : "שמירה"}</button>
+              <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "בשמירה…" : "שמירה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setEditing(null)} disabled={busy}>חזרה</button>
             </div>
             {editing?.id && (

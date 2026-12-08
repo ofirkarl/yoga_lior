@@ -35,14 +35,14 @@ export function BackupCard() {
       await navigator.clipboard.writeText(backupScript(token));
       toast("הקוד הועתק.");
     } catch {
-      toast("לא הצלחתי להעתיק. אפשר לסמן את הקוד בתיבה ולהעתיק ידנית.");
+      toast("ההעתקה לא הצליחה. ניתן לסמן את הקוד בתיבה ולהעתיק באופן ידני.");
     }
   }
 
   async function rotate() {
     const ok = await ask({
       title: "החלפת מפתח הגיבוי",
-      message: "הסקריפט הקיים יפסיק לגבות. אחרי ההחלפה צריך להדביק בו את הקוד החדש. כדאי לעשות את זה אם הקוד הגיע למישהו אחר.",
+      message: "הסקריפט הקיים יפסיק לגבות, ולאחר ההחלפה יש להדביק בו את הקוד החדש. מומלץ לבצע זאת אם הקוד הגיע לאדם אחר.",
       confirm: "החלפה",
       danger: true,
     });
@@ -50,7 +50,7 @@ export function BackupCard() {
     setBusy(true);
     try {
       setToken(await api.rotateBackupToken());
-      toast("המפתח הוחלף. עכשיו צריך להעתיק את הקוד החדש לסקריפט.");
+      toast("המפתח הוחלף. כעת יש להעתיק את הקוד החדש לסקריפט.");
     } catch (e) {
       toast(errorMessage(e));
     } finally {
@@ -66,9 +66,9 @@ export function BackupCard() {
     <Collapse id="backup" title="גיבוי שבועי לדרייב">
       <div className="card stack">
         {last === null ? (
-          <p style={{ margin: 0 }}>עוד לא הוגדר. הגדרה של כמה דקות, פעם אחת, ומאז כל הנתונים נשמרים אוטומטית בדרייב שלך כל שבוע.</p>
+          <p style={{ margin: 0 }}>טרם הוגדר. ההגדרה אורכת כמה דקות ומתבצעת פעם אחת, ומאותו רגע כל הנתונים נשמרים אוטומטית בדרייב שלך מדי שבוע.</p>
         ) : stale ? (
-          <p className="notice notice--warn" style={{ margin: 0 }}>הגיבוי האחרון היה {timeAgo(last)}. כנראה שהסקריפט הפסיק לרוץ. כדאי להגדיר אותו מחדש.</p>
+          <p className="notice notice--warn" style={{ margin: 0 }}>הגיבוי האחרון בוצע {timeAgo(last)}. ככל הנראה הסקריפט הפסיק לפעול. מומלץ להגדיר אותו מחדש.</p>
         ) : (
           <p style={{ margin: 0 }}>הגיבוי האחרון נשמר בדרייב {timeAgo(last)}.</p>
         )}
@@ -79,13 +79,13 @@ export function BackupCard() {
 
       <Sheet open={open} onClose={() => { setOpen(false); load(); }} title="הגדרת גיבוי שבועי">
         <div className="stack">
-          <p style={{ margin: 0 }}>עדיף לעשות את זה במחשב. הגיבוי רץ בחשבון הגוגל שלך ונשמר בדרייב שלך, כך שהוא לא תלוי באפליקציה.</p>
+          <p style={{ margin: 0 }}>מומלץ לבצע זאת במחשב. הגיבוי פועל בחשבון Google שלך ונשמר בדרייב שלך, כך שאינו תלוי באפליקציה.</p>
           <ol className="install-steps">
-            <li>לפתוח את <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">script.google.com</a> עם חשבון הגוגל שלך. ייפתח פרויקט חדש.</li>
-            <li>למחוק את מה שכתוב שם ולהדביק את הקוד (כפתור ההעתקה למטה).</li>
-            <li>לשמור (Ctrl+S). למעלה, ליד "הפעלה", לבחור את הפונקציה <b dir="ltr">setup</b> וללחוץ <b>הפעלה</b>.</li>
-            <li>גוגל תבקש אישור, ותזהיר שהאפליקציה לא מאומתת, כי זה סקריפט שלך. ללחוץ "מתקדם", ואז "מעבר אל…", ואז "אישור".</li>
-            <li>זהו. בדרייב נוצרה התיקייה "גיבויים · יוגה עם ליאור" עם הגיבוי הראשון. מעכשיו הגיבוי ירוץ כל מוצאי שבת.</li>
+            <li>לפתוח את <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">script.google.com</a> עם חשבון Google שלך. ייפתח פרויקט חדש.</li>
+            <li>למחוק את התוכן הקיים ולהדביק את הקוד (כפתור ההעתקה למטה).</li>
+            <li>לשמור (Ctrl+S). למעלה, ליד "הפעלה", לבחור את הפונקציה <b dir="ltr">setup</b> וללחוץ <b>"הפעלה"</b>.</li>
+            <li>Google תבקש אישור ותציין שהאפליקציה אינה מאומתת, משום שמדובר בסקריפט שלך. יש ללחוץ "מתקדם", לאחר מכן "מעבר אל…", ולבסוף "אישור".</li>
+            <li>זה הכול. בדרייב נוצרה התיקייה "גיבויים · יוגה עם ליאור" ובה הגיבוי הראשון. מעתה הגיבוי יתבצע בכל מוצאי שבת.</li>
           </ol>
 
           {token ? (
@@ -101,12 +101,12 @@ export function BackupCard() {
               />
               <button type="button" className="btn btn--primary btn--block" onClick={copy}>העתקת הקוד</button>
               <p className="hint" style={{ margin: 0, color: "var(--muted)" }}>
-                הקוד כולל מפתח סודי שמאפשר להוריד את כל נתוני הסטודיו. לא לשלוח אותו לאף אחד.
+                הקוד כולל מפתח סודי המאפשר להוריד את כל נתוני הסטודיו. אין לשלוח אותו לאף אחד.
               </p>
               <button type="button" className="btn btn--ghost btn--block" onClick={rotate} disabled={busy}>החלפת המפתח</button>
             </>
           ) : (
-            <p style={{ margin: 0 }}>טוען את הקוד…</p>
+            <p style={{ margin: 0 }}>הקוד בטעינה…</p>
           )}
         </div>
       </Sheet>

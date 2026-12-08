@@ -65,19 +65,19 @@ export function Migration({ members, onChanged }: { members: Member[]; onChanged
   }
 
   async function remove(b: ImportedBalance) {
-    if (!(await ask({ title: "מחיקת יתרה", message: `למחוק את היתרה של ${b.full_name}? זה לא משפיע על אף כרטיסייה קיימת.`, confirm: "מחיקה", danger: true }))) return;
+    if (!(await ask({ title: "מחיקת יתרה", message: `למחוק את היתרה של ${b.full_name}? הפעולה אינה משפיעה על כרטיסיות קיימות.`, confirm: "מחיקה", danger: true }))) return;
     try { await api.deleteBalance(b.id); await load(); } catch (e) { toast(errorMessage(e)); }
   }
 
   return (
     <div className="stack">
       <p>
-        מעתיקים מארבוקס או מהמחברת שורה לכל מתאמן: <strong>שם, אימייל או טלפון, כניסות שנשארו, תוקף</strong>.
-        אפשר להדביק ישר מאקסל.
+        יש להעתיק מארבוקס או מהמחברת שורה אחת לכל תלמיד או תלמידה: <strong>שם, אימייל או טלפון, כניסות שנותרו, תוקף</strong>.
+        ניתן להדביק ישירות מאקסל.
       </p>
       <p className="row-sub">
-        מי שמצטרפת עם Google באותו אימייל מקבלת את היתרה לבד ברגע האישור. התאמה לפי טלפון או שם מוצעת כאן, ואת מאשרת אותה,
-        כי טלפון כל אחד יכול להקליד.
+        תלמידים ותלמידות שמצטרפים עם Google באותו אימייל יקבלו את היתרה אוטומטית עם האישור. התאמה לפי טלפון או שם מוצעת כאן
+        ודורשת את אישורך, כי כל אחד יכול להקליד מספר טלפון.
       </p>
       <Field label="רשימת היתרות" hint="לדוגמה: דנה כהן, dana@gmail.com, 3, 15/01/2027">
         {({ id, describedBy }) => (
@@ -96,12 +96,12 @@ export function Migration({ members, onChanged }: { members: Member[]; onChanged
         </div>
       )}
       <button type="button" className="btn btn--primary btn--block" disabled={busy || good.length === 0} onClick={doImport}>
-        {busy ? "רגע…" : good.length ? `העברת ${good.length} יתרות` : "העברת יתרות"}
+        {busy ? "רק רגע…" : good.length ? `העברת ${good.length} יתרות` : "העברת יתרות"}
       </button>
 
       <h3>ממתינות לשיוך ({waiting.length})</h3>
-      {balances === null ? <p className="row-sub">טוען…</p> : waiting.length === 0 ? (
-        <p className="row-sub">אין יתרות שממתינות.</p>
+      {balances === null ? <p className="row-sub">בטעינה…</p> : waiting.length === 0 ? (
+        <p className="row-sub">אין יתרות ממתינות.</p>
       ) : (
         <ul className="row-list">
           {waiting.map((b) => {

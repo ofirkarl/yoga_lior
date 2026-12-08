@@ -33,19 +33,19 @@ export function ChangePassword({ onDone }: { onDone: () => void }) {
     <main id="main" className="page page--plain">
       <div className="page-header">
         <h1>בחירת סיסמה אישית</h1>
-        <p>הסיסמה שקיבלת מליאור היא זמנית. כדאי לבחור סיסמה אישית שרק לך ידועה.</p>
+        <p>הסיסמה שקיבלת מליאור היא זמנית. מומלץ לבחור סיסמה אישית שרק לך ידועה.</p>
       </div>
       <form onSubmit={submit} className="stack" noValidate>
         <Field
           label="סיסמה חדשה"
-          hint="8 תווים לפחות. משפט קצר שקל לזכור עובד מצוין."
-          error={tooShort && touched ? "הסיסמה קצרה מ-8 תווים" : null}
+          hint="לפחות 8 תווים. משפט קצר שקל לזכור הוא בחירה מצוינת."
+          error={tooShort && touched ? "הסיסמה קצרה מ-8 תווים." : null}
         >
           {({ id, describedBy, invalid }) => (
             <PasswordInput id={id} value={pw} onChange={setPw} autoComplete="new-password" describedBy={describedBy} invalid={invalid} />
           )}
         </Field>
-        <Field label="הסיסמה החדשה שוב" error={mismatch && touched ? "שתי הסיסמאות לא זהות" : null}>
+        <Field label="הסיסמה החדשה שוב" error={mismatch && touched ? "הסיסמאות אינן זהות." : null}>
           {({ id, describedBy, invalid }) => (
             <PasswordInput id={id} value={pw2} onChange={setPw2} autoComplete="new-password" describedBy={describedBy} invalid={invalid} />
           )}

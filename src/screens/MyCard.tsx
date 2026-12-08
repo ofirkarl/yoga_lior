@@ -215,7 +215,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   }
 
   async function cancelOrder(o: Order) {
-    if (!(await ask({ title: "ביטול ההזמנה", message: `${o.title}, ${formatMoney(o.amount_ils)}. אם כבר שילמת, כדאי לעדכן את ליאור.`, confirm: "ביטול ההזמנה" }))) return;
+    if (!(await ask({ title: "ביטול ההזמנה", message: `${o.title}, ${formatMoney(o.amount_ils)}. אם התשלום כבר בוצע, מומלץ לעדכן את ליאור.`, confirm: "ביטול ההזמנה" }))) return;
     try {
       await api.cancelOrder(o.id);
       toast("ההזמנה בוטלה.");
@@ -226,7 +226,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     }
   }
 
-  const payText = (o: Order) => `היי ליאור, הזמנתי באפליקציה: ${o.title} (${formatMoney(o.amount_ils)}). איך הכי נוח לשלם?`;
+  const payText = (o: Order) => `שלום ליאור, הזמנתי באפליקציה: ${o.title} (${formatMoney(o.amount_ils)}). מה הדרך הנוחה לתשלום?`;
 
   const shopList = (
     <>
@@ -267,7 +267,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
                         : block
                         ? ask({
                             title: "כבר יש לך כרטיסייה פעילה",
-                            message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. אי אפשר לרכוש כרטיסייה נוספת עד שהיא תסתיים.`,
+                            message: `הכרטיסייה ${block.mode === "zoom" ? "לזום" : "לסטודיו"} שלך בתוקף עד ${formatDate(block.valid_until)}. לא ניתן לרכוש כרטיסייה נוספת עד שתסתיים.`,
                             confirm: "הבנתי", info: true,
                           })
                         : setChoosing(p)}>
@@ -304,22 +304,22 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
-      {payState === "waiting" && <p className="notice notice--info" role="status">התשלום עבר. מחכים לאישור, זה לוקח כמה שניות…</p>}
+      {payState === "waiting" && <p className="notice notice--info" role="status">התשלום בוצע. ממתינים לאישור, הדבר אורך כמה שניות…</p>}
       {payState === "paid" && (
         <p className="notice notice--ok" role="status">
           התשלום התקבל{fresh ? <>, ו<strong>{fresh.title}</strong> פתוחה</> : " והכרטיסייה פתוחה"}.
-          {profile.email ? " קבלה נשלחה גם למייל." : " הקבלה זמינה למטה, תחת \"היסטוריה\"."}
+          {profile.email ? " הקבלה נשלחה גם למייל." : " הקבלה זמינה למטה, תחת \"היסטוריה\"."}
         </p>
       )}
-      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם התשלום ירד, הכרטיסייה תיפתח לבד בדקות הקרובות.</p>}
-      {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. אפשר לנסות שוב.</p>}
+      {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם החיוב בוצע, הכרטיסייה תיפתח מעצמה בדקות הקרובות.</p>}
+      {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. ניתן לנסות שוב.</p>}
 
       {ents === null ? (
         <Loading />
       ) : active.length === 0 ? (
         <section className="card ticket ticket--empty">
           <h2>אין כרגע כרטיסייה פעילה</h2>
-          <p className="quiet" style={{ margin: 0 }}>כדי להירשם לשיעורים צריך כרטיסייה או שיעור בודד. אפשר לבחור למטה.</p>
+          <p className="quiet" style={{ margin: 0 }}>כדי להירשם לשיעורים, נדרשת כרטיסייה או שיעור בודד. ניתן לבחור למטה.</p>
         </section>
       ) : (
         active.map((e) => <Ticket key={e.id} e={e} today={today} isNew={e === fresh} />)
@@ -333,12 +333,12 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
             <span className="tag tag--attention">ממתינה לתשלום</span>
           </div>
           <p className="quiet" style={{ margin: ".25rem 0 0" }}>
-            {formatMoney(o.amount_ils)}. {online ? "הכרטיסייה נפתחת מיד אחרי התשלום." : "הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל."}
+            {formatMoney(o.amount_ils)}. {online ? "הכרטיסייה נפתחת מיד לאחר התשלום." : "הכרטיסייה תיפתח כשליאור תאשר שהתשלום התקבל."}
           </p>
           <ol className="order-steps" aria-label="שלבי ההזמנה">
             <li className="is-done">הוזמן</li>
             <li className="is-now">{online ? "ממתין לתשלום" : "ממתין לאישור תשלום"}</li>
-            <li>הכרטיסייה נפתחת</li>
+            <li>הכרטיסייה בפתיחה</li>
           </ol>
           <div className="slot-actions">
             {online ? (
@@ -444,7 +444,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
             )}
             <p className="order-total"><span>לתשלום</span><strong>{formatMoney(choosing.price_ils)}</strong></p>
             <div className="btn-row">
-              <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "פותחים את דף התשלום…" : online ? "לתשלום" : "המשך להזמנה"}</button>
+              <button type="button" className="btn btn--primary" onClick={placeOrder} disabled={busy}>{busy ? "דף התשלום נפתח…" : online ? "לתשלום" : "המשך להזמנה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setChoosing(null)} disabled={busy}>חזרה</button>
             </div>
           </>
@@ -458,7 +458,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
               <strong>{placed.title}</strong>, {formatMoney(placed.amount_ils)}.
             </p>
             <p className="quiet">
-              ליאור קיבלה הודעה על ההזמנה. אחרי שהתשלום יתקבל, הכרטיסייה תיפתח ותופיע כאן.
+              ליאור קיבלה הודעה על ההזמנה. לאחר קבלת התשלום, הכרטיסייה תיפתח ותופיע כאן.
             </p>
             <div className="btn-row">
               {phoneForPay && (
