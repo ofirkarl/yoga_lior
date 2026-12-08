@@ -105,6 +105,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   const [anim, setAnim] = useState(false);
   const [under, setUnder] = useState<number | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const rangeRef = useRef<HTMLSpanElement>(null);
   const target = useRef<number | null>(null);
   const gesture = useRef<{ x: number; y: number; lock: "h" | null; lastX: number; lastT: number; v: number } | null>(null);
   const swallowClick = useRef(false);
@@ -116,9 +117,9 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     if (reduceMotion()) { setWeek(to); return; }
     const w = stageRef.current?.offsetWidth ?? 360;
     target.current = to;
-    setUnder(to);
-    setAnim(true);
-    setDx(to > week ? -w : w);
+    setAnim(true); // חוסם לחיצה כפולה
+    setUnder(to);  // קודם מציבים את השבוע הבא ואת התאריכים שלו בנקודת ההתחלה, ורק בפריים הבא מזיזים
+    requestAnimationFrame(() => requestAnimationFrame(() => setDx(to > week ? -w : w)));
   };
   const snapBack = () => { target.current = null; setAnim(true); setDx(0); };
   const onSlideEnd = (e: TransitionEvent<HTMLDivElement>) => {
@@ -172,8 +173,8 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
   );
   const weekTitle = week === 0 ? "השיעורים השבוע" : week === 1 ? "השיעורים בשבוע הבא" : "השיעורים בהמשך";
   // טווח קצר: "8–12 בדצמבר", ובין חודשים "27.12–2.1" (כדי שלא יידרס בין הכפתורים)
-  const weekRange = (() => {
-    const days = weeks[week];
+  const rangeOf = (i: number) => {
+    const days = weeks[i];
     if (!days?.length) return "";
     const a = new Date(`${days[0]}T12:00:00Z`);
     const b = new Date(`${days[days.length - 1]}T12:00:00Z`);
@@ -181,7 +182,17 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
     return a.getUTCMonth() === b.getUTCMonth()
       ? `${a.getUTCDate()}–${rangeDay.format(b)}`
       : `\u2066${a.getUTCDate()}.${a.getUTCMonth() + 1}–${b.getUTCDate()}.${b.getUTCMonth() + 1}\u2069`;
-  })();
+  };
+  // שורת השבוע זזה יחד עם ההחלקה: אותה התקדמות ואותו תזמון כמו העמוד
+  const stageW = stageRef.current?.offsetWidth || 360;
+  // התאריכים זזים כרצועה ברוחב התווית: היוצא יוצא לגמרי לפני שהנכנס מגיע, בלי חפיפה
+  const labelW = rangeRef.current?.offsetWidth || 140;
+  const toNext = under !== null && under > week;
+  const curShift = (dx / stageW) * labelW;
+  const nextShift = curShift + (toNext ? labelW : -labelW);
+  const curOpacity = Math.max(0, 1 - progress * 2);
+  const nextOpacity = Math.max(0, progress * 2 - 1);
+  const pillPos = week + (under !== null ? (under - week) * progress : 0);
 
   async function confirm() {
     if (!pending) return;
@@ -276,15 +287,23 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
       </header>
 
       {/* סרגל שבועות אחד, תמיד ראשון מעל התוכן: "הבא" מימין עם חץ ימינה, "הקודם" משמאל עם חץ שמאלה, והטווח באמצע */}
-      <nav className="week-nav" aria-label="מעבר בין שבועות">
+      <nav className={`week-nav${anim ? " is-anim" : ""}`} aria-label="מעבר בין שבועות">
         <button type="button" className="week-btn week-btn--next" onClick={() => goWeek(week + 1)} disabled={week >= weeks.length - 1}>
           <Arrow dir="right" /> הבא
         </button>
         <div className="week-mid">
-          <span className="week-range" aria-live="polite">{weekRange}</span>
+          <span className="week-range" ref={rangeRef}>
+            <span className="week-range-txt" aria-live="polite"
+              style={dx ? { transform: `translateX(${curShift}px)`, opacity: curOpacity } : undefined}>{rangeOf(week)}</span>
+            {under !== null && (
+              <span className="week-range-txt" aria-hidden="true"
+                style={{ transform: `translateX(${nextShift}px)`, opacity: nextOpacity }}>{rangeOf(under)}</span>
+            )}
+          </span>
           {weeks.length > 1 && (
-            <span className="week-dots" aria-label={`שבוע ${week + 1} מתוך ${weeks.length}`}>
-              {weeks.map((_, i) => <span key={i} className={i === week ? "is-on" : undefined} />)}
+            <span className="week-dots" role="img" aria-label={`שבוע ${week + 1} מתוך ${weeks.length}`}>
+              {weeks.map((_, i) => <span key={i} className="week-dot" />)}
+              <span className="week-pill" style={{ "--pos": pillPos } as CSSProperties} />
             </span>
           )}
         </div>

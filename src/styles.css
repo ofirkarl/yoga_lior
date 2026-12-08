@@ -778,10 +778,11 @@ strong, b { font-weight: 700; }
   background: var(--surface); border-radius: 10px; border-bottom: 4px solid var(--floor);
 }
 .week-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.week-range { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--t-body); font-weight: 700; color: var(--ink); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.week-dots { display: flex; gap: 6px; }
-.week-dots > span { width: 6px; height: 6px; border-radius: 50%; background: var(--floor); transition: width .2s, background-color .2s; }
-.week-dots > span.is-on { width: 18px; border-radius: 3px; background: var(--strap); }
+.week-range { display: grid; width: 100%; max-width: 100%; overflow: hidden; font-size: var(--t-body); font-weight: 700; color: var(--ink); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-range-txt { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; }
+
+
+
 .week-btn {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
   min-height: 48px; padding: 0 12px; border: 1.5px solid color-mix(in srgb, var(--strap) 45%, var(--strap-soft)); border-radius: 8px; background: var(--strap-soft);
@@ -789,7 +790,7 @@ strong, b { font-weight: 700; }
 }
 .week-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--strap) 22%, var(--surface)); }
 .week-btn:disabled { background: none; border-color: var(--floor); border-style: dashed; color: var(--faint); cursor: default; }
-@media (prefers-reduced-motion: reduce) { .week-dots > span { transition: none; } }
+
 
 /* השבוע: קו ימים (מעיצוב 9) ועליו השיעורים */
 .week { list-style: none; margin: 0; padding: 0 20px 0 0; position: relative; }
@@ -1201,3 +1202,15 @@ strong, b { font-weight: 700; }
 .week-page--under { transform: scale(calc(.96 + .04 * var(--p, 0))); opacity: calc(.55 + .45 * var(--p, 0)); transform-origin: 50% 0; }
 .week-stage:has(.week-page--top.is-anim) .week-page--under { transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s ease; }
 @media (prefers-reduced-motion: reduce) { .week-page--top.is-anim, .week-page--under { transition: none !important; } }
+
+/* נקודות השבועות: הסמן הירוק זז ברצף עם ההחלקה */
+.week-dots { position: relative; display: flex; gap: 6px; padding-inline: 6px; }
+.week-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--floor); }
+.week-pill {
+  position: absolute; top: 0; inset-inline-start: calc(var(--pos, 0) * 12px); width: 18px; height: 6px;
+  border-radius: 3px; background: var(--strap);
+}
+/* בהנפשה (שחרור, חזרה או לחיצה על הבא/הקודם): אותו תזמון כמו העמוד */
+.week-nav.is-anim .week-range-txt { transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s cubic-bezier(.2, .7, .2, 1); }
+.week-nav.is-anim .week-pill { transition: inset-inline-start .3s cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .week-nav.is-anim .week-range-txt, .week-nav.is-anim .week-pill { transition: none; } }
