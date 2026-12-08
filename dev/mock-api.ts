@@ -1,6 +1,6 @@
 // גרסת הדגמה של שכבת הנתונים, לתצוגה מקדימה ובדיקות בלי Supabase.
 // בוחרים מצב בכתובת: ?s=login | password | pending | health | main
-import type { CancelRequest, ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
+import type { PendingRefund, ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
 
 export type Session = { user: { id: string } };
 
@@ -9,15 +9,13 @@ const DAY = 86_400_000;
 /** ימי סדנת הדוגמה: שישי ושבת בעוד כשבועיים, ב-10:00 */
 const wsDay = (i: number) => { const d = new Date(Date.now() + 14 * DAY); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7) + i); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 // השתתפות בסדנה של התלמידה המדומה, ובקשות ביטול שממתינות לליאור
-const wsBooking: MyBooking | null = {
-  id: "bws1", status: "booked", mode: "studio", offer_expires_at: null, offer_open: false, cancel_requested_at: null,
+let wsBooking: MyBooking | null = {
+  id: "bws1", status: "booked", mode: "studio", offer_expires_at: null, offer_open: false,
   session: { id: "ws2", title: "סדנת סוף שבוע", starts_at: wsDay(1), duration_min: 240, cancel_deadline: wsDay(1), status: "scheduled", kind: "workshop" },
 };
-let cancelRequests: CancelRequest[] = [
+let refunds: PendingRefund[] = [
   { booking_id: "cr1", user_id: "u3", full_name: "נועה ברק", phone: "0527654321", title: "סדנת סוף שבוע", starts_at: wsDay(0),
-    requested_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), paid: 550, ticket: "סדנת סוף שבוע, שני הימים", refund_due: true },
-  { booking_id: "cr2", user_id: "u4", full_name: "מיכל לוי", phone: null, title: "סדנת סוף שבוע", starts_at: wsDay(1),
-    requested_at: new Date(Date.now() - 20 * 60_000).toISOString(), paid: 300, ticket: "סדנת סוף שבוע, יום שבת", refund_due: false },
+    cancelled_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), paid: 550, refund: 261, ticket: "סדנת סוף שבוע, שני הימים", ticket_days: 2 },
 ];
 
 let session: Session | null = scenario === "login" ? null : { user: { id: "u1" } };
@@ -201,9 +199,10 @@ export const api = {
       session: { id: s.session_id, title: s.title, starts_at: s.starts_at, duration_min: s.duration_min, cancel_deadline: s.cancel_deadline, status: s.status },
     })).concat(wsBooking ? [{ ...wsBooking, session: { ...wsBooking.session } }] : []);
   },
-  async requestWorkshopCancel() { await wait(); if (wsBooking) wsBooking.cancel_requested_at = new Date().toISOString(); },
-  async getCancelRequests(): Promise<CancelRequest[]> { await wait(); return cancelRequests.map((r) => ({ ...r })); },
-  async resolveCancelRequest(id: string) { await wait(); cancelRequests = cancelRequests.filter((r) => r.booking_id !== id); },
+  async workshopCancelQuote() { await wait(); return { refund_due: true, paid: 300, refund: 285, ticket_days: 1 }; },
+  async cancelWorkshopBooking() { await wait(); wsBooking = null; return true; },
+  async getPendingRefunds(): Promise<PendingRefund[]> { await wait(); return refunds.map((r) => ({ ...r })); },
+  async markRefunded(id: string) { await wait(); refunds = refunds.filter((r) => r.booking_id !== id); },
   async getZoomLink() { return "https://zoom.us/j/000"; },
 
   /* ---------- ניהול ---------- */

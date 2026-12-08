@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDeadline, formatTime, greetingText } from "../lib/format";
-import type { MyBooking } from "../lib/types";
+import { dayKey, formatDay, formatDeadline, formatMoney, formatTime, greetingText } from "../lib/format";
+import type { MyBooking, WorkshopCancelQuote } from "../lib/types";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
-import { WORKSHOP_POLICY } from "../lib/workshop";
 
 export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { refreshKey: number; onChanged?: () => void; balance?: ReactNode; name?: string; switcher?: ReactNode }) {
   const toast = useToast();
@@ -13,6 +12,16 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<MyBooking | null>(null);
   const [busy, setBusy] = useState(false);
+  const [quote, setQuote] = useState<WorkshopCancelQuote | null>(null);
+
+  // בסדנה: לפני הביטול מציגים מה המשמעות (החזר או לא)
+  function openCancel(b: MyBooking) {
+    setQuote(null);
+    setCancelling(b);
+    if (b.status === "booked" && b.session.kind === "workshop") {
+      api.workshopCancelQuote(b.id).then(setQuote).catch((e) => { toast(errorMessage(e)); setCancelling(null); });
+    }
+  }
 
   const load = useCallback(async () => {
     setError(null);
@@ -51,10 +60,11 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
     setBusy(true);
     try {
       if (workshopBooking) {
-        await api.requestWorkshopCancel(cancelling.id);
-        toast("בקשת הביטול נשלחה לליאור.");
+        const due = await api.cancelWorkshopBooking(cancelling.id);
+        toast(due ? "ההשתתפות בוטלה. ליאור תבצע את ההחזר." : "ההשתתפות בוטלה.");
         setCancelling(null);
         await load();
+        onChanged?.();
         return;
       }
       const res = await api.cancelBooking(cancelling.id);
@@ -77,7 +87,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
     if (g) g[1].push(b); else groups.push([k, [b]]);
   }
 
-  // השתתפות בסדנה לא מבטלים ישירות: שולחים בקשה, וליאור מחליטה (עם החזר, בלי, או השארה)
+  // השתתפות בסדנה: ביטול מיידי, לפי תנאי הסדנה (החזר רק עד 7 ימים לפני)
   const workshopBooking = !!cancelling && cancelling.status === "booked" && cancelling.session.kind === "workshop";
   const late = cancelling && cancelling.status === "booked" && new Date(cancelling.session.cancel_deadline).getTime() < Date.now();
 
@@ -133,9 +143,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
                               </button>
                             )}
                             {b.status === "booked" && b.session.kind === "workshop" ? (
-                              <span className="slot-note">
-                                {b.cancel_requested_at ? "בקשת הביטול נשלחה לליאור וממתינה לתשובה" : "ביטול השתתפות בסדנה בבקשה לליאור"}
-                              </span>
+                              <span className="slot-note">ביטול לפי תנאי הסדנה</span>
                             ) : b.status === "booked" && (
                               <span className="slot-note">
                                 {new Date(b.session.cancel_deadline).getTime() < Date.now()
@@ -143,12 +151,10 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
                                   : <>ביטול ללא חיוב עד {formatDeadline(b.session.cancel_deadline)}</>}
                               </span>
                             )}
-                            {!(b.session.kind === "workshop" && b.cancel_requested_at) && (
-                              <button type="button" className="text-btn" onClick={() => setCancelling(b)}>
-                                {b.status === "waitlist" ? "יציאה מהרשימה" : b.session.kind === "workshop" ? "בקשת ביטול" : "ביטול"}
-                                <span className="visually-hidden"> של {b.session.title}</span>
-                              </button>
-                            )}
+                            <button type="button" className="text-btn" onClick={() => openCancel(b)}>
+                              {b.status === "waitlist" ? "יציאה מהרשימה" : "ביטול"}
+                              <span className="visually-hidden"> של {b.session.title}</span>
+                            </button>
                           </div>
                         )}
                       </div>
@@ -173,7 +179,7 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
         ))
       )}
 
-      <Sheet open={!!cancelling} onClose={() => !busy && setCancelling(null)} title={cancelling?.status === "waitlist" ? "יציאה מרשימת ההמתנה" : workshopBooking ? "בקשת ביטול לסדנה" : "ביטול הרשמה"}>
+      <Sheet open={!!cancelling} onClose={() => !busy && setCancelling(null)} title={cancelling?.status === "waitlist" ? "יציאה מרשימת ההמתנה" : workshopBooking ? "ביטול השתתפות בסדנה" : "ביטול הרשמה"}>
         {cancelling && (
           <>
             <div className="confirm-head">
@@ -181,19 +187,30 @@ export function MyClasses({ refreshKey, onChanged, balance, name, switcher }: { 
               <p className="confirm-when">{formatDay(cancelling.session.starts_at)}, {formatTime(cancelling.session.starts_at)}</p>
             </div>
             <p className="quiet">
-              {workshopBooking ? `${WORKSHOP_POLICY} ההשתתפות נשארת בתוקף עד שליאור תאשר את הביטול.` : cancelling.status === "waitlist"
+              {workshopBooking ? workshopText(quote) : cancelling.status === "waitlist"
                 ? "היציאה מהרשימה אינה משפיעה על הכרטיסייה."
                 : late ? "מועד הביטול ללא חיוב חלף, ולכן הכניסה לא תוחזר לכרטיסייה." : "הכניסה תוחזר לכרטיסייה."}
             </p>
           </>
         )}
         <div className="btn-row">
-          <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy}>
-            {busy ? "רק רגע…" : cancelling?.status === "waitlist" ? "יציאה מהרשימה" : workshopBooking ? "שליחת בקשת ביטול" : "ביטול ההרשמה"}
+          <button type="button" className="btn btn--danger" onClick={confirmCancel} disabled={busy || (workshopBooking && !quote)}>
+            {busy ? "רק רגע…" : cancelling?.status === "waitlist" ? "יציאה מהרשימה" : workshopBooking ? "ביטול ההשתתפות" : "ביטול ההרשמה"}
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => setCancelling(null)} disabled={busy}>חזרה</button>
         </div>
       </Sheet>
     </main>
   );
+}
+
+/** המשמעות של ביטול השתתפות בסדנה, לפי התנאים */
+function workshopText(q: WorkshopCancelQuote | null): string {
+  if (!q) return "בודקים את תנאי הביטול…";
+  if (!q.refund_due) {
+    return "נותרו פחות מ-7 ימים עד הסדנה, ולכן לפי תנאי הביטול לא יינתן החזר. המקום יתפנה למשתתפים אחרים.";
+  }
+  const sum = q.refund != null ? ` של ${formatMoney(q.refund)}` : "";
+  const part = q.ticket_days > 1 ? " על יום זה" : "";
+  return `הביטול נעשה עד 7 ימים לפני הסדנה, ולכן יוחזר לך${part} סכום${sum} (בניכוי 5% דמי ביטול). ליאור תבצע את ההחזר בימים הקרובים.`;
 }

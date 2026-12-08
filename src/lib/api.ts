@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
-  CancelDecision, CancelRequest, PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
+  PendingOrder, PendingRefund, WorkshopCancelQuote, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
   ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput, Workshop, WorkshopInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
@@ -240,17 +240,24 @@ export const api = {
     must(await supabase.rpc("admin_confirm_order", { p_order: orderId, p_method: method }));
   },
 
-  async requestWorkshopCancel(bookingId: string): Promise<void> {
-    must(await supabase.rpc("request_workshop_cancel", { p_booking: bookingId }));
+  async workshopCancelQuote(bookingId: string): Promise<WorkshopCancelQuote> {
+    const rows = must(await supabase.rpc("workshop_cancel_quote", { p_booking: bookingId })) as WorkshopCancelQuote[];
+    const q = rows[0];
+    return { ...q, paid: q.paid == null ? null : Number(q.paid), refund: q.refund == null ? null : Number(q.refund) };
   },
 
-  async getCancelRequests(): Promise<CancelRequest[]> {
-    return (must(await supabase.rpc("admin_cancel_requests")) as CancelRequest[])
-      .map((r) => ({ ...r, paid: r.paid == null ? null : Number(r.paid) }));
+  /** מחזיר האם מגיע החזר */
+  async cancelWorkshopBooking(bookingId: string): Promise<boolean> {
+    return must(await supabase.rpc("cancel_workshop_booking", { p_booking: bookingId })) as boolean;
   },
 
-  async resolveCancelRequest(bookingId: string, action: CancelDecision): Promise<void> {
-    must(await supabase.rpc("admin_resolve_cancel_request", { p_booking: bookingId, p_action: action }));
+  async getPendingRefunds(): Promise<PendingRefund[]> {
+    return (must(await supabase.rpc("admin_pending_refunds")) as PendingRefund[])
+      .map((r) => ({ ...r, paid: r.paid == null ? null : Number(r.paid), refund: r.refund == null ? null : Number(r.refund) }));
+  },
+
+  async markRefunded(bookingId: string): Promise<void> {
+    must(await supabase.rpc("admin_mark_refunded", { p_booking: bookingId }));
   },
 
   async getMyEntitlements(): Promise<Entitlement[]> {
@@ -266,7 +273,7 @@ export const api = {
     const rows = must(
       await supabase
         .from("bookings")
-        .select("id, status, mode, offer_expires_at, offer_open, cancel_requested_at, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
+        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
         .in("status", ["booked", "waitlist"])
         .gte("session.starts_at", new Date().toISOString()),
     ) as unknown as MyBooking[];

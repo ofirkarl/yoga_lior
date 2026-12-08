@@ -853,33 +853,34 @@ select t.ok((select sold_out from shop_products() where id = :'wday2'), 'כרט�
 select t.fails($q$select create_order('$q$ || :'wday2' || $q$')$q$, 'workshop_full', 'אי אפשר להזמין כרטיס ליום מלא');
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.fails($q$select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id
-  where s.workshop_id = '$q$ || :'wk' || $q$' limit 1))$q$, 'workshop_cancel_via_lior', 'ביטול סדנה נעשה דרך ליאור');
+  where s.workshop_id = '$q$ || :'wk' || $q$' limit 1))$q$, 'workshop_cancel_via_lior', 'ביטול סדנה נעשה בפעולה הייעודית, עם הצגת תנאי ההחזר');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 reset role;
 
--- ===== בקשת ביטול לסדנה: ליאור מחליטה =====
+-- ===== ביטול השתתפות בסדנה: התלמיד מבטל בעצמו =====
 select b.id as wb1 from bookings b join class_sessions s on s.id = b.session_id
   where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at limit 1 \gset
 select b.id as wb2 from bookings b join class_sessions s on s.id = b.session_id
   where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at desc limit 1 \gset
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select t.fails($q$select request_workshop_cancel('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'אי אפשר לבקש ביטול בשם מישהו אחר');
+select t.fails($q$select cancel_workshop_booking('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'אי אפשר לבטל בשם מישהו אחר');
+select t.fails($q$select * from workshop_cancel_quote('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'ואי אפשר לראות את התנאים של מישהו אחר');
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select request_workshop_cancel(:'wb1');
-select request_workshop_cancel(:'wb2');
-select t.fails($q$select admin_resolve_cancel_request('$q$ || :'wb1' || $q$', 'refund')$q$, 'admin', 'רק ליאור מחליטה על בקשת ביטול');
+select t.ok((select refund_due and paid = 550 and refund = 261 and ticket_days = 2 from workshop_cancel_quote(:'wb1')),
+            'יותר מ-7 ימים לפני: מוצג שמגיע החזר, וכמה (חצי מכרטיס יומיים, בניכוי 5%)');
+select t.ok(cancel_workshop_booking(:'wb1'), 'הביטול מיידי, ומחזיר שמגיע החזר');
+select t.fails($q$select admin_mark_refunded('$q$ || :'wb1' || $q$')$q$, 'admin', 'רק ליאור מסמנת שההחזר בוצע');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.ok((select count(*) = 2 from admin_cancel_requests()), 'ליאור רואה את שתי הבקשות');
-select t.ok((select refund_due and paid = 550 from admin_cancel_requests() where booking_id = :'wb1'), 'יותר מ-7 ימים לפני: מגיע החזר, ומוצג כמה שולם');
-select admin_resolve_cancel_request(:'wb1', 'no_refund');
-select admin_resolve_cancel_request(:'wb2', 'keep');
+select t.ok((select count(*) = 1 and min(refund) = 261 from admin_pending_refunds()), 'ההחזר מופיע אצל ליאור לביצוע');
+select admin_mark_refunded(:'wb1');
+select t.ok((select count(*) = 0 from admin_pending_refunds()), 'אחרי הסימון ההחזר יורד מהרשימה');
 reset role;
-select t.ok((select status = 'cancelled' and cancel_refund = false from bookings where id = :'wb1'), 'ביטול ללא החזר נרשם');
+select t.ok((select status = 'cancelled' and cancel_refund and refund_done_at is not null from bookings where id = :'wb1'), 'הביטול וההחזר נרשמו');
 select t.ok((select entries_left = 0 from entitlements where product_id = :'wboth'), 'הכניסה לא חוזרת לכרטיס הסדנה');
-select t.ok((select status = 'booked' and cancel_requested_at is null from bookings where id = :'wb2'), 'השארת ההשתתפות מנקה את הבקשה');
-select t.ok((select count(*) = 2 from net.requests where body->>'event' = 'workshop_cancel_request'), 'כל בקשה שולחת התראה לליאור');
-select t.ok((select count(*) = 2 from net.requests where body->>'event' = 'workshop_cancel_resolved'), 'והתלמידה מקבלת הודעה על ההחלטה');
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_cancelled'), 'ליאור מקבלת התראה על הביטול');
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_refunded'), 'והתלמיד מקבל הודעה שההחזר בוצע');
+
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 -- הורדת היום השני: יש בו נרשמת, ולכן לא נמחק
@@ -893,5 +894,16 @@ select t.ok((select jsonb_array_length(admin_get_workshop((select id from class_
 select admin_delete_workshop(:'wk2');
 reset role;
 select t.ok(not exists (select 1 from workshops where id = :'wk2'), 'סדנה שלא נמכרה נמחקת');
+
+-- ביטול בתוך 7 הימים שלפני הסדנה: מבוטל מיד, ללא החזר
+update class_sessions set starts_at = starts_at - interval '10 days' where workshop_id = :'wk';
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select not refund_due from workshop_cancel_quote(:'wb2')), 'פחות משבוע לפני: מוצג שאין החזר');
+select t.ok(not cancel_workshop_booking(:'wb2'), 'הביטול מתבצע בכל זאת, ללא החזר');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from admin_pending_refunds()), 'ביטול ללא החזר לא נכנס לרשימת ההחזרים');
+reset role;
+select t.ok((select status = 'cancelled' and not cancel_refund from bookings where id = :'wb2'), 'ביטול ללא החזר נרשם');
 
 \echo 'כל הבדיקות עברו'

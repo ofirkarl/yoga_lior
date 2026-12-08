@@ -3,4 +3,4 @@ export const WORKSHOP_POLICY =
   "ביטול עד 7 ימים לפני הסדנה: החזר מלא בניכוי 5% דמי ביטול. בתוך 7 הימים שלפני הסדנה לא ניתן החזר.";
 
 /** התנאים כפי שמוצגים לפני הקנייה */
-export const WORKSHOP_TERMS = `${WORKSHOP_POLICY} בקשת ביטול שולחים מתוך ״השיעורים שלי״, וליאור מחליטה לפי התנאים.`;
+export const WORKSHOP_TERMS = `${WORKSHOP_POLICY} ניתן לבטל בכל עת מתוך ״השיעורים שלי״.`;
