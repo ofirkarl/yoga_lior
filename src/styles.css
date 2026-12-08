@@ -1117,30 +1117,36 @@ strong, b { font-weight: 700; }
 .fold--workshop .fold-title { font-size: 1.0625rem; }
 .tag--workshop { color: var(--ws-ink); font-weight: 700; }
 
-.ws-spot {
-  margin: 0 0 16px; padding: 14px 16px; border-radius: 10px;
+.ws-spot-desc { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.ws-spot-left { margin: 10px 2px 0; font-size: var(--t-sec); color: var(--ws-ink); font-weight: 500; text-align: center; }
+
+/* סדנה בלוח: שורה אחת, וחלונית מידע שנפתחת במקום כלפי מטה */
+.ws-card {
+  margin: 0 0 16px; border-radius: 10px; overflow: hidden;
   background: var(--ws-bg); border-inline-start: 6px solid var(--ws-line); border-bottom: 4px solid #ead2c1;
 }
-.ws-spot-label { margin: 0; font-size: var(--t-meta); font-weight: 700; color: var(--ws-ink); letter-spacing: .02em; }
-.ws-spot-title { margin: 0 0 10px; font-size: 1.125rem; font-weight: 700; line-height: 1.25; }
-.ws-spot-desc { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
-.ws-spot .ws-days > li { padding: 8px 12px; }
-.ws-spot-left { margin: 10px 2px 0; font-size: var(--t-sec); color: var(--ws-ink); font-weight: 500; }
-.ws-spot-foot { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 10px; }
-.ws-spot-foot .btn { min-height: 44px; }
-
-/* הסדנה מצומצמת לשורה אחת */
 .ws-strip {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin: 0 0 16px; padding: 8px 14px;
-  font: inherit; color: var(--ink); text-align: start; cursor: pointer;
-  background: var(--ws-bg); border: 0; border-radius: 10px; border-inline-start: 6px solid var(--ws-line); border-bottom: 4px solid #ead2c1;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px;
+  font: inherit; color: var(--ink); text-align: start; cursor: pointer; background: none; border: 0;
 }
+.ws-strip:focus-visible { outline: 2px solid var(--ws-ink); outline-offset: -4px; border-radius: 8px; }
 .ws-strip-tag { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--ws-line); color: #fff; font-size: var(--t-meta); font-weight: 700; }
 .ws-strip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ws-strip-title, .ws-strip-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-strip-title { font-weight: 700; }
 .ws-strip-when { font-size: var(--t-sec); color: var(--ws-ink); }
-.ws-strip-chev { flex: none; color: var(--ws-ink); }
+.ws-strip-chev { flex: none; color: var(--ws-ink); transition: transform .3s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-strip-chev { transform: rotate(180deg); }
+/* גובה מ-0 לגובה התוכן בלי למדוד: grid-template-rows 0fr → 1fr */
+.ws-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-body { grid-template-rows: 1fr; }
+.ws-body-clip { min-height: 0; overflow: hidden; }
+.ws-body-in { padding: 0 14px 14px; opacity: 0; transform: translateY(-6px); transition: opacity .24s ease, transform .32s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-body-in { opacity: 1; transform: none; }
+.ws-buy { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .ws-body, .ws-body-in, .ws-strip-chev { transition: none; }
+}
 
 .shop-group + .shop-group { margin-top: 16px; }
 .shop-group-title { margin: 0 4px 8px; font-size: var(--t-sec); font-weight: 700; color: var(--muted); }

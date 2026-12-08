@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorCode, errorMessage } from "../lib/errors";
-import { dayKey, formatDay, formatDdMm, formatDeadline, formatMoney, formatTime, formatWeekday } from "../lib/format";
+import { dayKey, formatDay, formatDdMm, formatDeadline, formatTime, formatWeekday } from "../lib/format";
 import type { AttendMode, BuyTarget, Entitlement, OpenWorkshop, ScheduleItem } from "../lib/types";
 import { lastEntryCard } from "../lib/cards";
 import { RenewSheet } from "../components/RenewSheet";
 import { Loading, Sheet, useToast } from "../components/ui";
 import { OfferBox } from "../components/OfferBox";
-import { WsDays } from "../components/WorkshopInfo";
+import { WsDays, WsPrices } from "../components/WorkshopInfo";
 
 const DAYS_AHEAD = 30; // אפשר להירשם עד חודש מראש
 
@@ -433,8 +433,6 @@ function RoomCard({ item: it, focus, onBook, onBuyTicket, onCancel, onChanged }:
 
 
 /** באנר בולט לסדנה פתוחה, בראש לוח השיעורים בכל השבועות */
-const seenKey = (id: string) => `ws-seen:${id}`;
-
 /** "18–19.12", או "30.12–1.1" */
 function daysSpan(days: { starts_at: string }[]): string {
   if (!days.length) return "";
@@ -444,43 +442,58 @@ function daysSpan(days: { starts_at: string }[]): string {
   return `\u2066${ma === mb ? `${da}–${db}.${mb}` : `${a}–${b}`}\u2069`;
 }
 
-/** סדנה פתוחה בראש הלוח. אחרי "ראיתי" היא מצטמצמת לשורה אחת שמזכירה את הימים ומובילה לדף הפרטים והרכישה */
+const openKey = (id: string) => `ws-open:${id}`;
+
+/** סדנה פתוחה בלוח: שורה אחת (שם וימים). לחיצה פותחת במקום, בהנפשה כלפי מטה, את חלונית המידע עם קישור לרכישה.
+ *  בפעם הראשונה החלונית פתוחה; המצב האחרון נשמר בטלפון. מי שכבר רשום/ה רואה אותה סגורה */
 function WorkshopSpotlight({ w, onBuy }: { w: OpenWorkshop; onBuy: () => void }) {
-  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(seenKey(w.id)) === "1"; } catch { return false; } });
-  const left = Math.max(...w.days.map((d) => d.places_left));
   const allMine = w.mine >= w.days.length;
-  const titleId = `ws-${w.id}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      const v = localStorage.getItem(openKey(w.id)) ?? (localStorage.getItem(`ws-seen:${w.id}`) === "1" ? "0" : null);
+      if (v !== null) return v === "1";
+    } catch { /* אין אחסון */ }
+    return !allMine;
+  });
+  const toggle = () => setOpen((o) => {
+    try { localStorage.setItem(openKey(w.id), o ? "0" : "1"); } catch { /* אין אחסון */ }
+    return !o;
+  });
+  const left = Math.max(...w.days.map((d) => d.places_left));
+  const bodyId = `ws-body-${w.id}`;
   const weekdays = w.days.map((d) => formatWeekday(d.starts_at)).join(" ו");
 
-  if (seen || allMine) {
-    return (
-      <button type="button" className="ws-strip" onClick={onBuy}>
+  return (
+    <section className={`ws-card${open ? " is-open" : ""}`} aria-label={`סדנה: ${w.title}`}>
+      <button type="button" className="ws-strip" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
         <span className="ws-strip-tag">סדנה</span>
         <span className="ws-strip-text">
           <span className="ws-strip-title">{w.title}</span>
           <span className="ws-strip-when">{allMine ? "ההשתתפות שלך שמורה ✓" : `${weekdays} · ${daysSpan(w.days)}`}</span>
         </span>
-        <svg className="ws-strip-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-        <span className="visually-hidden">, לפרטים ולרכישה</span>
+        <svg className="ws-strip-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
-    );
-  }
-  return (
-    <section className="ws-spot" aria-labelledby={titleId}>
-      <p className="ws-spot-label">סדנה</p>
-      <h2 className="ws-spot-title" id={titleId}>{w.title}</h2>
-      <WsDays days={w.days} />
-      <p className="ws-spot-left">
-        {left === 0 ? "כל המקומות נתפסו, ניתן להצטרף לרשימת ההמתנה"
-          : `${formatMoney(w.price_day)} ליום · ${left === 1 ? "נותר מקום אחד" : `נותרו ${left} מקומות`}`}
-      </p>
-      <div className="ws-spot-foot">
-        <button type="button" className="btn btn--primary" onClick={onBuy}>
-          לפרטים ולרכישה<span className="visually-hidden"> של {w.title}</span>
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={() => { try { localStorage.setItem(seenKey(w.id), "1"); } catch { /* */ } setSeen(true); }}>
-          ראיתי<span className="visually-hidden">, לצמצם לשורה אחת</span>
-        </button>
+      <div className="ws-body" id={bodyId} inert={!open}>
+        <div className="ws-body-clip">
+          <div className="ws-body-in">
+            {w.description && <p className="ws-spot-desc">{w.description}</p>}
+            <WsDays days={w.days} />
+            {allMine ? null : (
+              <>
+                {left > 0 && <WsPrices day={w.price_day} both={w.days.length > 1 ? w.price_both : null} />}
+                <p className="ws-spot-left">
+                  {left === 0 ? "כל המקומות נתפסו, ניתן להצטרף לרשימת ההמתנה בלוח"
+                    : left === 1 ? "נותר מקום אחד אחרון" : left <= 3 ? `נותרו ${left} מקומות בלבד` : `נותרו ${left} מקומות`}
+                </p>
+                {left > 0 && (
+                  <button type="button" className="btn btn--primary btn--block ws-buy" onClick={onBuy}>
+                    לרכישה<span className="visually-hidden"> של כרטיס ל{w.title}</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
