@@ -71,6 +71,10 @@ function Gate() {
     }
   }, [session, loadProfile]);
 
+  // מסך הפתיחה (ב-index.html) נעלם כשיש מה להציג
+  const ready = session !== undefined && (!session || !!error || (!!profile && hasHealth !== null));
+  useEffect(() => { if (ready) (window as { hideSplash?: () => void }).hideSplash?.(); }, [ready]);
+
   if (session === undefined) return <Loading />;
   if (!session) return <Login />;
   if (error)

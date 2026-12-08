@@ -70,8 +70,13 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
     const d = ref.current;
     if (!d) return;
     if (props.open && !d.open) {
-      returnFocus.current = document.activeElement;
-      d.showModal();
+      // חלון שנפתח בזמן מסך הפתיחה מחכה שהמסך ייעלם (חלון פתוח מצויר תמיד מעל הכול)
+      const show = () => { if (!d.open) { returnFocus.current = document.activeElement; d.showModal(); } };
+      if (document.getElementById("splash")) {
+        window.addEventListener("splashdone", show, { once: true });
+        return () => window.removeEventListener("splashdone", show);
+      }
+      show();
     } else if (!props.open && d.open) {
       d.close();
     }
