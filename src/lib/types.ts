@@ -108,7 +108,25 @@ export interface MyBooking {
     status: "scheduled" | "cancelled";
     kind?: "regular" | "workshop" | "private";
   };
+  /** בסדנה: מתי נשלחה בקשת ביטול לליאור (אם נשלחה) */
+  cancel_requested_at?: string | null;
 }
+
+/** בקשת ביטול לסדנה שממתינה להחלטה של ליאור */
+export interface CancelRequest {
+  booking_id: string;
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+  title: string;
+  starts_at: string;
+  requested_at: string;
+  paid: number | null;
+  ticket: string | null;
+  refund_due: boolean;
+}
+
+export type CancelDecision = "refund" | "no_refund" | "keep";
 
 /** תשובות הצהרת הבריאות, לפי הטופס של ליאור */
 export type YesNo = "yes" | "no" | "";

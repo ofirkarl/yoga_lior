@@ -11,6 +11,8 @@
 //      { "event": "class_cancelled_admin", "session_id": "<uuid>", "user_ids": [...] } → ליאור ביטלה: למי שהיו רשומים
 //      { "event": "class_moved", "session_id": "<uuid>", "old_starts_at": "...", "user_ids": [...] } → שינוי מועד
 //      { "event": "waitlist_auto_booked", "booking_id": "<uuid>" } → נרשמה אוטומטית מרשימת ההמתנה
+//      { "event": "workshop_cancel_request", "booking_id": "<uuid>" } → בקשת ביטול לסדנה: לליאור
+//      { "event": "workshop_cancel_resolved", "booking_id": "<uuid>", "action": "refund|no_refund|keep" } → תשובה לתלמיד
 //   ליאור בוחרת בהגדרות אילו סוגים יוצאים (settings.notify_prefs, מפתח שחסר = פעיל).
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
@@ -238,6 +240,44 @@ Deno.serve(async (req) => {
       // רק מי שבאמת קשורה לשיעור
       const { data: bs } = await admin.from("bookings").select("user_id").eq("session_id", body.session_id).in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
       targetUsers = [...new Set((bs ?? []).map((x) => x.user_id))];
+    } else if ((body.event === "workshop_cancel_request" || body.event === "workshop_cancel_resolved") && typeof body.booking_id === "string") {
+      // בקשת ביטול לסדנה: ליאור מקבלת התראה, ואחרי ההחלטה התלמיד מקבל תשובה
+      const { data: b } = await admin
+        .from("bookings")
+        .select("user_id, status, cancel_requested_at, cancel_refund, session:class_sessions!inner(title, starts_at), profile:profiles!inner(full_name)")
+        .eq("id", body.booking_id)
+        .maybeSingle();
+      const s = b?.session as unknown as { title: string; starts_at: string } | undefined;
+      if (!b || !s) return reply(200, { sent: 0, skipped: "no_booking" });
+      if (body.event === "workshop_cancel_request") {
+        if (b.status !== "booked" || !b.cancel_requested_at) return reply(200, { sent: 0, skipped: "no_request" });
+        const who = (b.profile as unknown as { full_name: string } | null)?.full_name || "תלמיד/ה";
+        payload = {
+          title: "בקשת ביטול לסדנה",
+          body: `${who}: ${s.title}, ${whenText(s.starts_at)}. הבקשה ממתינה להחלטתך.`,
+          url: "/?tab=room",
+          tag: `wcancel-${body.booking_id}`,
+        };
+        const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
+        targetUsers = (admins ?? []).map((a) => a.id);
+      } else {
+        const action = String(body.action);
+        const text = action === "refund"
+          ? "ההשתתפות בוטלה לבקשתך. ההחזר יבוצע לפי תנאי הביטול (בניכוי 5% דמי ביטול)."
+          : action === "no_refund"
+          ? "ההשתתפות בוטלה לבקשתך, ללא החזר לפי תנאי הביטול."
+          : action === "keep"
+          ? "ההשתתפות שלך נשארת בתוקף. לשאלות ניתן לפנות לליאור."
+          : null;
+        if (!text) return reply(400, { error: "bad_action" });
+        payload = {
+          title: action === "keep" ? "תשובה לבקשת הביטול" : "ההשתתפות בסדנה בוטלה",
+          body: `${s.title}, ${whenText(s.starts_at)}. ${text}`,
+          url: "/?tab=mine",
+          tag: `wcancel-${body.booking_id}`,
+        };
+        targetUsers = [b.user_id];
+      }
     } else {
       return reply(400, { error: "unknown_event" });
     }

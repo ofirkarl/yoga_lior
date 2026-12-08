@@ -855,6 +855,33 @@ select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.fails($q$select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id
   where s.workshop_id = '$q$ || :'wk' || $q$' limit 1))$q$, 'workshop_cancel_via_lior', 'ביטול סדנה נעשה דרך ליאור');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
+reset role;
+
+-- ===== בקשת ביטול לסדנה: ליאור מחליטה =====
+select b.id as wb1 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at limit 1 \gset
+select b.id as wb2 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at desc limit 1 \gset
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.fails($q$select request_workshop_cancel('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'אי אפשר לבקש ביטול בשם מישהו אחר');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select request_workshop_cancel(:'wb1');
+select request_workshop_cancel(:'wb2');
+select t.fails($q$select admin_resolve_cancel_request('$q$ || :'wb1' || $q$', 'refund')$q$, 'admin', 'רק ליאור מחליטה על בקשת ביטול');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 2 from admin_cancel_requests()), 'ליאור רואה את שתי הבקשות');
+select t.ok((select refund_due and paid = 550 from admin_cancel_requests() where booking_id = :'wb1'), 'יותר מ-7 ימים לפני: מגיע החזר, ומוצג כמה שולם');
+select admin_resolve_cancel_request(:'wb1', 'no_refund');
+select admin_resolve_cancel_request(:'wb2', 'keep');
+reset role;
+select t.ok((select status = 'cancelled' and cancel_refund = false from bookings where id = :'wb1'), 'ביטול ללא החזר נרשם');
+select t.ok((select entries_left = 0 from entitlements where product_id = :'wboth'), 'הכניסה לא חוזרת לכרטיס הסדנה');
+select t.ok((select status = 'booked' and cancel_requested_at is null from bookings where id = :'wb2'), 'השארת ההשתתפות מנקה את הבקשה');
+select t.ok((select count(*) = 2 from net.requests where body->>'event' = 'workshop_cancel_request'), 'כל בקשה שולחת התראה לליאור');
+select t.ok((select count(*) = 2 from net.requests where body->>'event' = 'workshop_cancel_resolved'), 'והתלמידה מקבלת הודעה על ההחלטה');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
 -- הורדת היום השני: יש בו נרשמת, ולכן לא נמחק
 select t.fails($q$select admin_save_workshop('$q$ || :'wk' || $q$', jsonb_build_object('title', 'סדנת סוף שבוע', 'capacity', 1,
   'price_day', 300, 'days', jsonb_build_array(jsonb_build_object('id', (select id from class_sessions where workshop_id = '$q$ || :'wk' || $q$' order by starts_at limit 1),

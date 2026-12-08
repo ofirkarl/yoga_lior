@@ -9,6 +9,7 @@ import { Collapse, Loading, SubPage } from "../components/ui";
 import { PushCard } from "./PushCard";
 import { openMembersWith } from "./Members";
 import { PendingOrders } from "./PendingOrders";
+import { CancelRequests } from "./CancelRequests";
 import { BackupCard } from "./BackupCard";
 import { SystemStatus } from "./SystemStatus";
 import { takeReturnParam } from "../lib/returnParams";
@@ -180,6 +181,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         </section>
       )}
 
+      <CancelRequests onChanged={load} />
       <PendingOrders onChanged={load} />
 
       {/* פעילות */}

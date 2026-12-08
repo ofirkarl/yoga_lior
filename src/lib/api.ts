@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
-  PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
+  CancelDecision, CancelRequest, PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
   ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput, Workshop, WorkshopInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
@@ -240,6 +240,19 @@ export const api = {
     must(await supabase.rpc("admin_confirm_order", { p_order: orderId, p_method: method }));
   },
 
+  async requestWorkshopCancel(bookingId: string): Promise<void> {
+    must(await supabase.rpc("request_workshop_cancel", { p_booking: bookingId }));
+  },
+
+  async getCancelRequests(): Promise<CancelRequest[]> {
+    return (must(await supabase.rpc("admin_cancel_requests")) as CancelRequest[])
+      .map((r) => ({ ...r, paid: r.paid == null ? null : Number(r.paid) }));
+  },
+
+  async resolveCancelRequest(bookingId: string, action: CancelDecision): Promise<void> {
+    must(await supabase.rpc("admin_resolve_cancel_request", { p_booking: bookingId, p_action: action }));
+  },
+
   async getMyEntitlements(): Promise<Entitlement[]> {
     return must(
       await supabase
@@ -253,7 +266,7 @@ export const api = {
     const rows = must(
       await supabase
         .from("bookings")
-        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
+        .select("id, status, mode, offer_expires_at, offer_open, cancel_requested_at, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
         .in("status", ["booked", "waitlist"])
         .gte("session.starts_at", new Date().toISOString()),
     ) as unknown as MyBooking[];
