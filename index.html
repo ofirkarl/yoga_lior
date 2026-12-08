@@ -21,8 +21,11 @@
          ובדיוק במרכז, כך שהלוגו לא זז. רק השם מופיע מתחתיו בהדרגה */
       #splash { position: fixed; inset: 0; z-index: 9999; background: #5D7C69; color: #F7F1E8;
         font-family: Rubik, system-ui, sans-serif; direction: rtl; transition: opacity .35s ease, visibility 0s linear .35s; }
-      #splash img { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
-      #splash p { position: absolute; left: 0; right: 0; top: calc(50% + 84px); margin: 0; text-align: center;
+      /* גודל ומיקום נמדדו מהקלטת מסך של הטלפון: הטלפון מצייר את האייקון בגודל 274 וממרכז אותו על כל המסך,
+         כולל שורת המצב והסרגל התחתון; --dy מתקן את ההפרש (מחושב בסקריפט מתחת) */
+      html:has(#splash) { background: #5D7C69; }
+      #splash img { position: absolute; left: 50%; top: calc(50% + var(--dy, 0px)); width: 274px; height: 274px; margin: -137px 0 0 -137px; }
+      #splash p { position: absolute; left: 0; right: 0; top: calc(50% + var(--dy, 0px) + 96px); margin: 0; text-align: center;
         font-size: 1.75rem; font-weight: 400; animation: splash-name .5s .1s cubic-bezier(.2,.7,.2,1) both; }
       #splash p b { font-weight: 700; }
       #splash.is-gone { opacity: 0; visibility: hidden; }
@@ -35,6 +38,17 @@
       <img src="/icon-maskable-512.png" alt="" width="240" height="240" />
       <p>יוגה עם <b>ליאור</b></p>
     </div>
+    <script>
+      // הטלפון ממרכז על כל המסך, והדף רואה רק את האזור שבין שורת המצב לסרגל התחתון.
+      // ההפרש = (סרגל תחתון − שורת מצב) / 2. סרגל כפתורים ≈ 48, סרגל מחוות ≈ 16
+      (function () {
+        var bars = (screen.height || innerHeight) - innerHeight;
+        if (bars <= 0 || bars > 160) return;
+        var nav = bars > 70 ? 48 : 16;
+        var dy = (2 * nav - bars) / 2;
+        document.getElementById("splash").style.setProperty("--dy", dy + "px");
+      })();
+    </script>
     <script>
       // נעלם כשהאפליקציה מוכנה, אחרי לפחות 0.8 שניות כדי שלא יהבהב; לכל היותר 6 שניות
       (function () {
