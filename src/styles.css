@@ -784,11 +784,11 @@ strong, b { font-weight: 700; }
 .week-dots > span.is-on { width: 18px; border-radius: 3px; background: var(--strap); }
 .week-btn {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--strap-soft);
+  min-height: 48px; padding: 0 12px; border: 1.5px solid color-mix(in srgb, var(--strap) 45%, var(--strap-soft)); border-radius: 8px; background: var(--strap-soft);
   font: inherit; font-size: var(--t-sec); font-weight: 500; color: var(--strap-deep); cursor: pointer;
 }
 .week-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--strap) 22%, var(--surface)); }
-.week-btn:disabled { background: none; color: var(--faint); cursor: default; }
+.week-btn:disabled { background: none; border-color: var(--floor); border-style: dashed; color: var(--faint); cursor: default; }
 @media (prefers-reduced-motion: reduce) { .week-dots > span { transition: none; } }
 
 /* השבוע: קו ימים (מעיצוב 9) ועליו השיעורים */

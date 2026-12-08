@@ -177,23 +177,7 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
         {balance}
       </header>
 
-      {note && (
-        <aside className="announcement" aria-label="הודעה מליאור">
-          <span>
-            <span className="announcement-from">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4.5 19.5C4.5 11 10 5 19.5 4.5 19 14 13 19.5 4.5 19.5z" /><path d="M4.5 19.5L13 11" />
-              </svg>
-              הודעה מליאור
-            </span>
-            <span className="announcement-text">{note}</span>
-          </span>
-        </aside>
-      )}
-
-      {workshops.map((w) => <WorkshopSpotlight key={w.id} w={w} onBuy={() => onBuy?.({ workshop: w.id })} />)}
-
-      {/* סרגל שבועות אחד: "הבא" מימין עם חץ ימינה, "הקודם" משמאל עם חץ שמאלה, והטווח באמצע */}
+      {/* סרגל שבועות אחד, תמיד ראשון מעל התוכן: "הבא" מימין עם חץ ימינה, "הקודם" משמאל עם חץ שמאלה, והטווח באמצע */}
       <nav className="week-nav" aria-label="מעבר בין שבועות">
         <button type="button" className="week-btn week-btn--next" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1}>
           <Arrow dir="right" /> הבא
@@ -210,6 +194,23 @@ export function Schedule({ onChanged, balance, name, onBuy }: { onChanged?: () =
           הקודם <Arrow dir="left" />
         </button>
       </nav>
+
+      {note && (
+        <aside className="announcement" aria-label="הודעה מליאור">
+          <span>
+            <span className="announcement-from">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4.5 19.5C4.5 11 10 5 19.5 4.5 19 14 13 19.5 4.5 19.5z" /><path d="M4.5 19.5L13 11" />
+              </svg>
+              הודעה מליאור
+            </span>
+            <span className="announcement-text">{note}</span>
+          </span>
+        </aside>
+      )}
+
+      {workshops.map((w) => <WorkshopSpotlight key={w.id} w={w} onBuy={() => onBuy?.({ workshop: w.id })} />)}
+
 
       {loadError && (
         <div className="notice notice--error" role="alert">
