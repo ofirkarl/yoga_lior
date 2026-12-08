@@ -826,4 +826,45 @@ select t.ok((select status = 'booked' from bookings where id = '00000000-0000-00
 select t.ok((select count(*) from net.requests where body->>'event' = 'waitlist_auto_booked'
   and body->>'booking_id' = '00000000-0000-0000-0000-0000000005b1') = 1, 'ונשלחה לה התראה שהיא בפנים');
 
+-- ===== סדנה של יומיים: 8 לכל יום, שלושה כרטיסים, הרשמה אוטומטית בקנייה =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנת סוף שבוע', 'description', 'יומיים של תרגול',
+  'capacity', 1, 'price_day', 300, 'price_both', 550, 'days', jsonb_build_array(
+    jsonb_build_object('starts_at', (now() + interval '12 days')::text, 'duration_min', 180),
+    jsonb_build_object('starts_at', (now() + interval '13 days')::text, 'duration_min', 180)))) as wk \gset
+reset role;
+select t.ok((select count(*) = 2 from class_sessions where workshop_id = :'wk' and kind = 'workshop' and max_participants = 1), 'נוצרו שני ימי סדנה');
+select t.ok((select count(*) = 3 from products where workshop_id = :'wk' and active), 'נוצרו שלושה כרטיסים');
+select id as wboth from products where workshop_id = :'wk' and session_id is null \gset
+select p.id as wday2 from products p join class_sessions s on s.id = p.session_id
+  where p.workshop_id = :'wk' order by s.starts_at desc limit 1 \gset
+set role authenticated;
+select t.fails($q$select admin_save_product('$q$ || :'wboth' || $q$', '{"name":"שינוי","kind":"punch","price_ils":1,"validity_days":1}')$q$,
+  'product_unavailable', 'כרטיס של סדנה לא נערך מהחנות');
+select admin_record_payment('00000000-0000-0000-0000-0000000000d1', :'wboth', 'cash', 550);
+reset role;
+select t.ok((select count(*) = 2 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' and b.status = 'booked'), 'כרטיס לשני הימים רושם לשניהם');
+select t.ok((select entries_left = 0 from entitlements where product_id = :'wboth'), 'שתי הכניסות נוצלו');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.ok((select sold_out from shop_products() where id = :'wday2'), 'כרטיס ליום מלא מסומן שאזל');
+select t.fails($q$select create_order('$q$ || :'wday2' || $q$')$q$, 'workshop_full', 'אי אפשר להזמין כרטיס ליום מלא');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails($q$select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = '$q$ || :'wk' || $q$' limit 1))$q$, 'workshop_cancel_via_lior', 'ביטול סדנה נעשה דרך ליאור');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+-- הורדת היום השני: יש בו נרשמת, ולכן לא נמחק
+select t.fails($q$select admin_save_workshop('$q$ || :'wk' || $q$', jsonb_build_object('title', 'סדנת סוף שבוע', 'capacity', 1,
+  'price_day', 300, 'days', jsonb_build_array(jsonb_build_object('id', (select id from class_sessions where workshop_id = '$q$ || :'wk' || $q$' order by starts_at limit 1),
+  'starts_at', (now() + interval '12 days')::text, 'duration_min', 180))))$q$, 'session_in_use', 'יום עם נרשמים לא נמחק');
+select t.fails($q$select admin_delete_workshop('$q$ || :'wk' || $q$')$q$, 'session_in_use', 'סדנה שנמכרה לא נמחקת');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנה קצרה', 'capacity', 8, 'price_day', 200,
+  'days', jsonb_build_array(jsonb_build_object('starts_at', (now() + interval '20 days')::text, 'duration_min', 120)))) as wk2 \gset
+select t.ok((select jsonb_array_length(admin_get_workshop((select id from class_sessions where workshop_id = :'wk2'))->'days') = 1), 'עורך הסדנה מחזיר את הימים');
+select admin_delete_workshop(:'wk2');
+reset role;
+select t.ok(not exists (select 1 from workshops where id = :'wk2'), 'סדנה שלא נמכרה נמחקת');
+
 \echo 'כל הבדיקות עברו'
