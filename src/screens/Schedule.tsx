@@ -350,7 +350,7 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
             <span className="visually-hidden"> {full ? "לרשימת ההמתנה של" : "ל"}{it.title}, {formatTime(it.starts_at)}</span>
           </button>
         )}
-        {!cancelled && !offer && (mine === "booked" || mine === "waitlist") && (
+        {!cancelled && !offer && (mine === "waitlist" || (mine === "booked" && it.kind !== "workshop")) && (
           <button type="button" className="text-btn" onClick={onCancel}>
             {mine === "waitlist" ? "יציאה" : "ביטול"}
             <span className="visually-hidden"> {mine === "waitlist" ? "מרשימת ההמתנה של" : "של"} {it.title}</span>
@@ -370,7 +370,8 @@ function RoomCard({ item: it, focus, onBook, onCancel, onChanged }: {
       )}
 
       {!cancelled && !offer && mine === "booked" && (
-        <p className="fold-note">{deadlinePassed(it) ? "מועד הביטול ללא חיוב חלף" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</p>
+        <p className="fold-note">{it.kind === "workshop" ? "ביטול לפי תנאי הסדנה, מתוך ״השיעורים שלי״"
+          : deadlinePassed(it) ? "מועד הביטול ללא חיוב חלף" : <>ביטול ללא חיוב עד {formatDeadline(it.cancel_deadline)}</>}</p>
       )}
       {!cancelled && !offer && mine === "waitlist" && <p className="fold-note">כשיתפנה מקום, תישלח הודעה</p>}
 

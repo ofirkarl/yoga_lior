@@ -73,6 +73,13 @@ for (let d = 0; d < 35; d++) {
     });
   }
 }
+// הדגמה: סדנה בעוד 10 ימים
+{
+  const s = at(10, 15, 0);
+  sessions.push({ ...sessions[0], session_id: "wsx", title: "סופ״ש בנושא פראנה", kind: "workshop", starts_at: s.toISOString(), duration_min: 150,
+    status: "scheduled", zoom_enabled: false, cancel_deadline: deadline(s), booked_studio: 3, booked_zoom: 0, waitlist_count: 0 });
+  sessions.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
 // הדגמה: הרשמה לשיעור הראשון, וזום בשיעור החמישי
 const mark = (i: number, mode: AttendMode) => {
   const s = sessions[i];
