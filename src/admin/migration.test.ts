@@ -13,7 +13,7 @@ test("פענוח שורות מאקסל ומהמחברת", () => {
 test("גיבוי CSV: עברית, פסיקים ונוסחאות", () => {
   const csv = membersCsv([{
     id: "1", full_name: "כהן, דנה", phone: "=HYPERLINK(1)", email: null, username: null, role: "trainee", status: "active",
-    must_change_password: false, created_at: "", entitlements: [],
+    must_change_password: false, created_at: "", archived_at: null, entitlements: [],
   }]);
   expect(csv.startsWith("﻿")).toBe(true);
   expect(csv).toContain('"כהן, דנה"');

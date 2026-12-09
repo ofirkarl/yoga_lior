@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { dayKey, formatDate, formatMoney, METHOD_LABEL } from "../lib/format";
+import { ageFrom, dayKey, formatDate, formatMoney, METHOD_LABEL, whatsappUrl } from "../lib/format";
 import type { Entitlement, HealthAnswers, HealthRecord, Member, Order, PaymentMethod, Product } from "../lib/types";
 import { answerText, fromStored, HEALTH_QUESTIONS, validateHealth, type HealthErrors } from "../lib/health";
 import { HealthFields } from "../components/HealthFields";
@@ -11,6 +11,24 @@ import { downloadCsv, membersCsv, Migration } from "./Migration";
 
 const today = () => dayKey(new Date().toISOString());
 const activeCards = (m: Member) => m.entitlements.filter((e) => e.status === "active" && e.valid_until >= today());
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+type CardFilter = "all" | "valid" | "none";
+const FILTERS: { id: CardFilter; label: string }[] = [
+  { id: "all", label: "כולם" },
+  { id: "valid", label: "בתוקף" },
+  { id: "none", label: "לא בתוקף" },
+];
+
+/** חדר הבקרה פותח את הלשונית עם סינון מוכן (לחיצה על "כרטיסיות בתוקף") */
+export function openMembersWith(filter: CardFilter) {
+  sessionStorage.setItem("members-filter", filter);
+}
+function initialFilter(): CardFilter {
+  const v = sessionStorage.getItem("members-filter");
+  sessionStorage.removeItem("members-filter");
+  return v === "valid" || v === "none" ? v : "all";
+}
 
 export function Members() {
   const toast = useToast();
@@ -21,6 +39,8 @@ export function Members() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [migrating, setMigrating] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [filter, setFilter] = useState<CardFilter>(initialFilter);
 
   const load = useCallback(async () => {
     setError(null);
@@ -41,15 +61,19 @@ export function Members() {
     return s ? list.filter((m) => [m.full_name, m.phone, m.email, m.username].some((v) => v?.toLowerCase().includes(s))) : list;
   }, [members, q]);
   const pending = filtered.filter((m) => m.status === "pending");
-  const active = filtered.filter((m) => m.status === "active" && !m.archived_at);
-  const archived = filtered.filter((m) => m.status === "active" && m.archived_at);
-  const blocked = filtered.filter((m) => m.status === "blocked");
+  const activeAll = filtered.filter((m) => m.status === "active" && !m.archived_at);
+  const active = filter === "all" ? activeAll
+    : activeAll.filter((m) => (activeCards(m).length > 0) === (filter === "valid"));
+  const allActive = (members ?? []).filter((m) => m.status === "active" && !m.archived_at);
+  const withCard = allActive.filter((m) => activeCards(m).length > 0).length;
+  const archived = filtered.filter((m) => m.archived_at && (m.status === "active" || m.deleted_at));
+  const blocked = filtered.filter((m) => m.status === "blocked" && !m.deleted_at);
   const open = members?.find((m) => m.id === openId) ?? null;
 
   async function setStatus(m: Member, status: "active" | "blocked") {
     try {
       await api.setMemberStatus(m.id, status);
-      toast(status === "active" ? `החשבון של ${m.full_name || "המתאמן"} אושר.` : `החשבון של ${m.full_name || "המתאמן"} נחסם.`);
+      toast(status === "active" ? `החשבון של ${m.full_name || "הלקוח"} אושר.` : `החשבון של ${m.full_name || "הלקוח"} נחסם.`);
       await load();
     } catch (e) {
       toast(errorMessage(e));
@@ -57,7 +81,7 @@ export function Members() {
   }
 
   async function setArchived(m: Member, archivedNow: boolean) {
-    const who = m.full_name || "המתאמן";
+    const who = m.full_name || "הלקוח";
     try {
       await api.setArchived(m.id, archivedNow);
       toast(archivedNow ? `${who} עבר לארכיון.` : `${who} חזר לרשימת הפעילים.`);
@@ -69,10 +93,34 @@ export function Members() {
   }
 
   async function remove(m: Member) {
-    const who = m.full_name || m.username || "המתאמן";
+    const who = m.full_name || m.username || "הלקוח";
     try {
-      const r = await api.deleteMember(m.id);
-      toast(r === "deleted" ? `${who} נמחק מהמערכת.` : `הפרטים של ${who} נמחקו. התשלומים נשמרו בלי שם.`);
+      await api.deleteMember(m.id);
+      toast(`${who} נמחק והועבר לארכיון. ניתן לשחזר משם.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function restore(m: Member) {
+    const who = m.full_name || m.username || "הלקוח";
+    try {
+      await api.restoreMember(m.id);
+      toast(`${who} שוחזר והוחזר לרשימת הלקוחות.`);
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function purge(m: Member) {
+    const who = m.full_name || m.username || "הלקוח";
+    try {
+      const r = await api.purgeMember(m.id);
+      toast(r === "deleted" ? `${who} נמחק לצמיתות.` : `הפרטים של ${who} נמחקו לצמיתות. התשלומים נשמרו ללא שם.`);
       setOpenId(null);
       await load();
     } catch (e) {
@@ -82,25 +130,39 @@ export function Members() {
 
   return (
     <main id="main" className="page">
-      <div className="page-header">
-        <h1>מתאמנים</h1>
-        <p>{members ? `${active.length} פעילים${pending.length ? `, ${pending.length} ממתינים לאישור` : ""}${archived.length ? `, ${archived.length} בארכיון` : ""}` : " "}</p>
-      </div>
+      <header className="hello">
+        <div>
+          <h1>לקוחות</h1>
+          <p className="hello-date" style={{ margin: "4px 0 0" }}>
+            {members ? `${allActive.length} לקוחות, ${withCard} עם כרטיסייה בתוקף${pending.length ? ` · ${pending.length} ממתינים לאישור` : ""}` : "\u00a0"}
+          </p>
+        </div>
+        <div className="head-actions">
+          <button type="button" className="icon-btn icon-btn--primary" onClick={() => setCreating(true)} aria-label="חשבון חדש" title="חשבון חדש">
+            <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setMoreOpen(true)} aria-label="פעולות נוספות" title="פעולות נוספות">
+            <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.8" /><circle cx="10" cy="10" r="1.8" /><circle cx="16" cy="10" r="1.8" /></svg>
+          </button>
+        </div>
+      </header>
 
       <div className="search">
         <Field label="חיפוש לפי שם, טלפון או אימייל">
-          {({ id }) => <input id={id} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} />}
+          {({ id }) => (
+            <div className="search-box">
+              <input id={id} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+              {q && (
+                <button type="button" className="search-clear" aria-label="ניקוי החיפוש" title="ניקוי החיפוש"
+                  onClick={() => { setQ(""); document.getElementById(id)?.focus(); }}>
+                  <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+              )}
+            </div>
+          )}
         </Field>
       </div>
 
-      <div className="btn-row" style={{ marginTop: 0 }}>
-        <button type="button" className="btn btn--secondary" onClick={() => setCreating(true)}>חשבון חדש בלי Google</button>
-        <button type="button" className="btn btn--secondary" onClick={() => setMigrating(true)}>העברת יתרות מארבוקס</button>
-        <button type="button" className="btn btn--ghost" disabled={!members?.length}
-                onClick={() => downloadCsv(`yoga-lior-backup-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(members ?? []))}>
-          גיבוי לקובץ אקסל
-        </button>
-      </div>
 
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
@@ -125,9 +187,17 @@ export function Members() {
           )}
 
           <section aria-labelledby="act">
-            <div className="section-title"><h2 id="act">פעילות</h2></div>
+            <h2 id="act" className="visually-hidden">רשימת הלקוחות</h2>
+            <div className="segment segment--3" role="group" aria-label="סינון לפי כרטיסייה">
+              {FILTERS.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                  <span className="segment-num">{f.id === "all" ? activeAll.length : f.id === "valid" ? activeAll.filter((m) => activeCards(m).length > 0).length : activeAll.filter((m) => activeCards(m).length === 0).length}</span>
+                </button>
+              ))}
+            </div>
             <div className="card">
-              {active.length === 0 ? <p className="empty">{q ? "לא נמצאו תוצאות." : "עוד אין מתאמנים פעילים."}</p> : (
+              {active.length === 0 ? <p className="empty">{q ? "לא נמצאו תוצאות." : filter === "valid" ? "אין לקוחות עם כרטיסייה בתוקף." : filter === "none" ? "לכל הלקוחות יש כרטיסייה בתוקף." : "טרם נוספו לקוחות."}</p> : (
                 <ul className="row-list">
                   {active.map((m) => {
                     const cards = activeCards(m);
@@ -136,7 +206,7 @@ export function Members() {
                         <button type="button" className="member-btn" onClick={() => setOpenId(m.id)}>
                           <span className="member-name">{m.full_name || m.username || "ללא שם"}</span>
                           <span className="row-sub">
-                            {cards.length === 0 ? "אין כרטיסייה" : cards.map((c) =>
+                            {cards.length === 0 ? lastCardText(m) : cards.map((c) =>
                               `${c.entries_left ?? "∞"} כניסות · עד ${formatDate(c.valid_until)}`).join(" | ")}
                           </span>
                         </button>
@@ -151,13 +221,13 @@ export function Members() {
           {archived.length > 0 && (
             <details className="card" open={!!q.trim()}>
               <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 44, display: "flex", alignItems: "center" }}>ארכיון ({archived.length})</summary>
-              <p className="row-sub" style={{ margin: "4px 0 8px" }}>לא חסומים. מי שנרשם שוב לשיעור חוזר לרשימת הפעילים לבד.</p>
+              <p className="row-sub" style={{ margin: "4px 0 8px" }}>לקוחות בארכיון אינם חסומים, ואם יירשמו שוב לשיעור יחזרו לרשימה אוטומטית. לקוחות שנמחקו אינם יכולים להתחבר, וניתן לשחזר אותם.</p>
               <ul className="row-list">
                 {archived.map((m) => (
                   <li key={m.id} style={{ padding: 0 }}>
                     <button type="button" className="member-btn" onClick={() => setOpenId(m.id)}>
                       <span className="member-name">{m.full_name || m.username || "ללא שם"}</span>
-                      <span className="row-sub">בארכיון מ-{formatDate(m.archived_at!.slice(0, 10))}</span>
+                      <span className="row-sub">{m.deleted_at ? `נמחק ב-${formatDate(m.deleted_at.slice(0, 10))}` : `בארכיון מ-${formatDate(m.archived_at!.slice(0, 10))}`}</span>
                     </button>
                   </li>
                 ))}
@@ -182,9 +252,21 @@ export function Members() {
         </>
       )}
 
-      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "מתאמן"}>
-        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)} />}
+      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.full_name || open?.username || "לקוח"} titleNote={open?.full_name && open.username ? open.username : null}>
+        {open && <MemberDetail m={open} products={products} onChanged={load} onStatus={(s) => setStatus(open, s)} onArchive={(v) => setArchived(open, v)} onDelete={() => remove(open)}
+          onRestore={() => restore(open)} onPurge={() => purge(open)} />}
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setOpenId(null)}>סגירה</button>
+      </Sheet>
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="פעולות נוספות">
+        <div className="stack">
+          <button type="button" className="btn btn--secondary btn--block" disabled={!members?.length}
+            onClick={() => { downloadCsv(`yoga-lior-backup-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(members ?? [])); setMoreOpen(false); }}>
+            גיבוי לקובץ אקסל
+          </button>
+          <button type="button" className="btn btn--secondary btn--block" onClick={() => { setMoreOpen(false); setMigrating(true); }}>העברת יתרות מארבוקס</button>
+          <button type="button" className="btn btn--ghost btn--block" onClick={() => setMoreOpen(false)}>סגירה</button>
+        </div>
       </Sheet>
 
       <Sheet open={migrating} onClose={() => setMigrating(false)} title="העברת יתרות מארבוקס">
@@ -192,16 +274,16 @@ export function Members() {
         <button type="button" className="btn btn--ghost btn--block" style={{ marginTop: "1rem" }} onClick={() => setMigrating(false)}>סגירה</button>
       </Sheet>
 
-      <Sheet open={creating} onClose={() => setCreating(false)} title="חשבון חדש בלי Google">
+      <Sheet open={creating} onClose={() => setCreating(false)} title="חשבון חדש">
         {creating && <CreateUser onDone={load} onClose={() => setCreating(false)} />}
       </Sheet>
     </main>
   );
 }
 
-function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }: {
+function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete, onRestore, onPurge }: {
   m: Member; products: Product[]; onChanged: () => Promise<void>; onStatus: (s: "active" | "blocked") => void;
-  onArchive: (archived: boolean) => void; onDelete: () => void;
+  onArchive: (archived: boolean) => void; onDelete: () => void; onRestore: () => void; onPurge: () => void;
 }) {
   const toast = useToast();
   const ask = useAsk();
@@ -217,6 +299,27 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   const [receipts, setReceipts] = useState<Order[]>([]);
   const [receiptFor, setReceiptFor] = useState<Order | null>(null);
   const [receiptEmail, setReceiptEmail] = useState("");
+
+  const age = ageFrom(health?.answers.birth_date);
+  const healthEmail = health?.answers.email && isEmail(health.answers.email) ? health.answers.email.trim() : null;
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailDraft, setEmailDraft] = useState("");
+
+  async function saveEmail(v: string) {
+    if (!isEmail(v)) return;
+    setBusy(true);
+    try {
+      await api.setMemberEmail(m.id, v.trim().toLowerCase());
+      toast("האימייל נשמר. מעתה הקבלות יישלחו אליו.");
+      setEditingEmail(false);
+      setEmailDraft("");
+      await onChanged();
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     api.getHealthDeclaration(m.id).then(setHealth).catch(() => setHealth(null));
@@ -261,12 +364,13 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   async function resetCard(ent: Entitlement) {
     const reason = await ask({
       title: "איפוס הכרטיסייה",
-      message: `${c_title(ent)}. הכרטיסייה תיסגר עם אפס כניסות ולא תהיה זמינה להרשמה. הרשמות קיימות לא משתנות. הסיבה נשמרת ביומן הפעולות.`,
-      input: "סיבה",
+      message: `${c_title(ent)}. הכרטיסייה תיסגר עם אפס כניסות ולא תהיה זמינה להרשמה. הרשמות קיימות לא ישתנו.`,
+      input: "סיבה (לא חובה)",
+      optional: true,
       confirm: "איפוס",
       danger: true,
     });
-    if (!reason) return;
+    if (reason === null) return;
     try {
       await api.resetEntitlement(ent.id, reason);
       toast("הכרטיסייה אופסה.");
@@ -279,11 +383,12 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
   async function adjust(ent: Entitlement, delta: number) {
     const reason = await ask({
       title: delta > 0 ? "הוספת כניסה" : "הורדת כניסה",
-      message: `${c_title(ent)}. הסיבה נשמרת ביומן הפעולות.`,
-      input: "סיבה",
+      message: c_title(ent),
+      input: "סיבה (לא חובה)",
+      optional: true,
       confirm: delta > 0 ? "הוספה" : "הורדה",
     });
-    if (!reason) return;
+    if (reason === null) return;
     try {
       await api.adjustEntitlement(ent.id, delta, null, reason);
       toast("הכרטיסייה עודכנה.");
@@ -304,18 +409,66 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 
   return (
     <div className="stack">
-      <p className="row-sub">
-        {[m.phone && <a key="t" href={`tel:${m.phone}`}>{m.phone}</a>, m.email, m.username && `שם משתמש: ${m.username}`]
-          .filter(Boolean).map((x, i) => <span key={i}>{i > 0 && " · "}{x}</span>)}
-      </p>
+      {m.deleted_at && (
+        <p className="notice notice--info">
+          נמחק ב-{formatDate(m.deleted_at.slice(0, 10))}. החשבון נעול, וההרשמות לשיעורים הבאים בוטלו. הפרטים, הכרטיסיות וההיסטוריה נשמרו. ניתן לשחזר בתחתית הדף.
+        </p>
+      )}
+      <div className="member-head">
+        {age !== null && <p className="member-age">גיל {age}</p>}
+        {m.phone && (
+          <p className="member-contact">
+            <a href={`tel:${m.phone}`} className="input--ltr">{m.phone}</a>
+            <a className="wa-btn" href={whatsappUrl(m.phone)} target="_blank" rel="noopener noreferrer" aria-label={`וואטסאפ ל${m.full_name || "לקוח"}`} title="וואטסאפ">
+              <WhatsappIcon />
+            </a>
+          </p>
+        )}
+        {m.email && !editingEmail && (
+          <p className="member-contact">
+            <a href={`mailto:${m.email}`} className="input--ltr">{m.email}</a>
+            <button type="button" className="text-btn" onClick={() => { setEmailDraft(m.email ?? ""); setEditingEmail(true); }}>שינוי<span className="visually-hidden"> האימייל</span></button>
+          </p>
+        )}
+        {(!m.email || editingEmail) && (
+          <form className="email-edit" onSubmit={(e) => { e.preventDefault(); saveEmail(emailDraft); }} noValidate>
+            {!m.email && <p className="notice notice--info" style={{ margin: 0 }}>לא הוזן אימייל, ולכן הקבלות אינן נשלחות אוטומטית. הקבלה עדיין מופקת במורנינג.</p>}
+            {!m.email && healthEmail && (
+              <p className="row-sub" style={{ margin: 0 }}>
+                בהצהרת הבריאות מופיע <span className="input--ltr">{healthEmail}</span>.{" "}
+                <button type="button" className="text-btn" onClick={() => saveEmail(healthEmail)} disabled={busy}>שימוש בכתובת זו לקבלות</button>
+              </p>
+            )}
+            <Field label="אימייל לקבלות" error={emailDraft.trim() && !isEmail(emailDraft) ? "כתובת האימייל אינה תקינה" : undefined}>
+              {({ id, describedBy }) => (
+                <input id={id} className="input input--ltr" type="email" inputMode="email" autoCapitalize="off" value={emailDraft}
+                  aria-describedby={describedBy} onChange={(e) => setEmailDraft(e.target.value)} />
+              )}
+            </Field>
+            <div className="btn-row" style={{ marginTop: 0 }}>
+              <button type="submit" className="btn btn--primary" disabled={busy || !isEmail(emailDraft)}>שמירת האימייל</button>
+              {editingEmail && <button type="button" className="btn btn--ghost" onClick={() => setEditingEmail(false)}>ביטול</button>}
+            </div>
+          </form>
+        )}
+      </div>
 
       <section aria-labelledby="cards-h">
         <h3 id="cards-h">כרטיסיות</h3>
         {cards.length === 0 && <p className="row-sub">אין כרטיסייה בתוקף.</p>}
         {cards.map((c) => (
           <div key={c.id} className="card" style={{ marginBottom: ".5rem" }}>
-            <strong>{c.title}</strong>
-            <p className="row-sub">{c.entries_left === null ? "ללא הגבלה" : `${c.entries_left} מתוך ${c.entries_total} כניסות`} · עד {formatDate(c.valid_until)}</p>
+            <p className="card-kind">{c.title}</p>
+            <dl className="card-facts">
+              <div>
+                <dt>נשארו</dt>
+                <dd>{c.entries_left === null ? "ללא הגבלה" : <><strong className="card-left">{c.entries_left}</strong> מתוך {c.entries_total} כניסות</>}</dd>
+              </div>
+              <div>
+                <dt>בתוקף עד</dt>
+                <dd>{formatDate(c.valid_until)}</dd>
+              </div>
+            </dl>
             {c.entries_left !== null && (
               <div className="btn-row">
                 <button type="button" className="btn btn--ghost" onClick={() => adjust(c, 1)}>הוספת כניסה</button>
@@ -336,20 +489,20 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
               <li key={o.id}>
                 <div className="row-head">
                   <span>{o.title}<span className="row-sub" style={{ display: "block" }}>
-                    {formatDate(o.paid_at ?? o.created_at)} · {o.receipt_sent_at ? `נשלחה במייל ${formatDate(o.receipt_sent_at)}` : "עוד לא נשלחה במייל"}
+                    {formatDate(o.paid_at ?? o.created_at)} · {o.receipt_sent_at ? `נשלחה במייל ${formatDate(o.receipt_sent_at)}` : "טרם נשלחה במייל"}
                   </span></span>
                   <span className="row-sub">{formatMoney(o.amount_ils)}</span>
                 </div>
                 {receiptFor?.id === o.id ? (
                   <form className="stack-sm" onSubmit={sendReceipt}>
-                    <Field label="לאיזה מייל לשלוח" hint={m.email ? `ריק: ל-${m.email}` : "בחשבון הזה אין מייל, צריך לכתוב כתובת."}>
+                    <Field label="כתובת לשליחה" hint={m.email ? `ריק: ל-${m.email}` : "לחשבון זה לא הוזן אימייל. יש להזין כתובת."}>
                       {({ id, describedBy }) => (
                         <input id={id} className="input input--ltr" type="email" value={receiptEmail} aria-describedby={describedBy}
                           onChange={(ev) => setReceiptEmail(ev.target.value)} placeholder={m.email ?? "name@example.com"} />
                       )}
                     </Field>
                     <div className="btn-row">
-                      <button type="submit" className="btn btn--primary" disabled={busy || (!m.email && !receiptEmail.trim())}>{busy ? "שולחים…" : "שליחת הקבלה"}</button>
+                      <button type="submit" className="btn btn--primary" disabled={busy || (!m.email && !receiptEmail.trim())}>{busy ? "בשליחה…" : "שליחת הקבלה"}</button>
                       <button type="button" className="btn btn--ghost" onClick={() => setReceiptFor(null)}>חזרה</button>
                     </div>
                   </form>
@@ -368,7 +521,7 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 
       <form className="card stack" onSubmit={pay} aria-labelledby="pay-h">
         <h3 id="pay-h">רישום תשלום</h3>
-        <p className="row-sub">לתשלום שהתקבל מחוץ לאפליקציה. תשלומי Grow נרשמים לבד.</p>
+        <p className="row-sub">לתשלום שהתקבל מחוץ לאפליקציה. תשלומי Grow נרשמים אוטומטית.</p>
         <Field label="מוצר">
           {({ id }) => (
             <select id={id} className="select" value={productId} onChange={(e) => {
@@ -394,7 +547,7 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
           {({ id }) => <input id={id} className="input" value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
         <button type="submit" className="btn btn--primary btn--block" disabled={busy || !productId || !(Number(amount) >= 0)}>
-          {busy ? "רגע…" : "רישום ופתיחת הכרטיסייה"}
+          {busy ? "רק רגע…" : "רישום ופתיחת הכרטיסייה"}
         </button>
       </form>
 
@@ -426,13 +579,13 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
             <button type="button" className="btn btn--ghost" onClick={async () => {
               const ok = await ask({
                 title: health ? "מילוי מחדש של הצהרת הבריאות" : "בקשה למלא הצהרת בריאות",
-                message: `בכניסה הבאה לאפליקציה, ${m.full_name || "המתאמן"} יתבקש לעבור על ההצהרה ולחתום עליה שוב לפני שימשיך. התשובות הקודמות יופיעו ממולאות.`,
+                message: `בכניסה הבאה לאפליקציה, ${m.full_name || "הלקוח"} יתבקש לעבור על ההצהרה ולחתום עליה מחדש לפני ההמשך. התשובות הקודמות יופיעו ממולאות.`,
                 confirm: "שליחת הבקשה",
               });
               if (!ok) return;
               try {
                 await api.requestHealthRefill(m.id);
-                toast("הבקשה נשמרה. בכניסה הבאה הטופס ייפתח.");
+                toast("הבקשה נשמרה. הטופס ייפתח בכניסה הבאה.");
               } catch (e) {
                 toast(errorMessage(e));
               }
@@ -443,37 +596,63 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
 
       {tempPw && (
         <div className="notice notice--info">
-          <p>סיסמה זמנית חדשה. כדאי להעביר אותה עכשיו, היא לא תוצג שוב:</p>
+          <p>סיסמה זמנית חדשה. מומלץ להעביר אותה כעת, כי היא לא תוצג שוב:</p>
           <p className="secret">{tempPw}</p>
           {m.username && <ShareCredentials kind="reset" name={m.full_name} username={m.username} password={tempPw} phone={m.phone} />}
         </div>
       )}
 
-      <div className="btn-row">
-        {m.username && <button type="button" className="btn btn--ghost" onClick={reset}>איפוס סיסמה</button>}
-        {m.status === "active"
-          ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "החשבון לא יוכל להירשם לשיעורים, וההרשמות העתידיות שלו יבוטלו (הכניסות יחזרו לכרטיסייה והמקום יעבור לבא בתור). אפשר לבטל את החסימה בכל רגע, אבל ההרשמות לא יחזרו לבד.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
-          : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
-        {m.status === "active" && (
-          <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>
-            {m.archived_at ? "החזרה מהארכיון" : "העברה לארכיון"}
-          </button>
-        )}
-      </div>
+      {m.deleted_at ? (
+        <>
+          <button type="button" className="btn btn--primary btn--block" onClick={onRestore}>שחזור הלקוח</button>
+          <div className="danger-zone">
+            <ConfirmButton label="מחיקה לצמיתות" confirmLabel="אישור מחיקה לצמיתות" onConfirm={onPurge}
+              note="פעולה זו אינה הפיכה. תשלומים, אם קיימים, יישמרו ללא שם, וכל יתר הפרטים יימחקו." />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="btn-row">
+            {m.username && <button type="button" className="btn btn--ghost" onClick={reset}>איפוס סיסמה</button>}
+            {m.status === "active"
+              ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "החשבון לא יוכל להירשם לשיעורים, וההרשמות העתידיות שלו יבוטלו: הכניסות יחזרו לכרטיסייה והמקום יעבור לבא בתור. ניתן לבטל את החסימה בכל רגע, אך ההרשמות לא יחודשו אוטומטית.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
+              : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
+            {m.status === "active" && (
+              <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>
+                {m.archived_at ? "החזרה מהארכיון" : "העברה לארכיון"}
+              </button>
+            )}
+          </div>
 
-      <div className="danger-zone">
-        <button type="button" className="btn btn--danger btn--block" onClick={async () => {
-          const typed = await ask({
-            title: `מחיקת ${m.full_name || m.username || "המתאמן"}`,
-            message: "ההרשמות לשיעורים הבאים יבוטלו, והחשבון יימחק. אם יש לו תשלומים, הם יישמרו בלי שם, וכל השאר (שם, טלפון, אימייל, הצהרת בריאות) יימחק. אי אפשר לבטל את זה. אם רק רוצים להוריד אותו מהרשימה, עדיף ארכיון.",
-            input: 'כדי לאשר, כתבו "מחיקה"',
-            confirm: "מחיקה לצמיתות",
-            danger: true,
-          });
-          if (typed === null) return;
-          if (typed !== "מחיקה") { toast('המחיקה בוטלה: צריך לכתוב "מחיקה".'); return; }
-          onDelete();
-        }}>מחיקת המתאמן</button>
+          <div className="danger-zone">
+            <ConfirmButton label="מחיקת הלקוח" confirmLabel="אישור מחיקה" onConfirm={onDelete}
+              note="ההרשמות לשיעורים הבאים יבוטלו והחשבון יינעל. הלקוח יועבר לארכיון, וניתן יהיה לשחזר אותו משם." />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** לחיצה ראשונה מחליפה את הכפתור בכפתור אישור; בלי אישור תוך כמה שניות, הוא חוזר */
+function ConfirmButton({ label, confirmLabel, note, onConfirm }: { label: string; confirmLabel: string; note: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function arm() {
+    setArmed(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setArmed(false), 6000);
+    requestAnimationFrame(() => confirmRef.current?.focus());
+  }
+  if (!armed) return <button type="button" className="btn btn--danger btn--block" onClick={arm}>{label}</button>;
+  return (
+    <div role="group" aria-label={label}>
+      <p className="row-sub" style={{ margin: "0 0 8px" }} aria-live="polite">{note}</p>
+      <div className="btn-row">
+        <button ref={confirmRef} type="button" className="btn btn--danger btn--solid" onClick={() => { window.clearTimeout(timer.current); setArmed(false); onConfirm(); }}>{confirmLabel}</button>
+        <button type="button" className="btn btn--ghost" onClick={() => { window.clearTimeout(timer.current); setArmed(false); }}>ביטול</button>
       </div>
     </div>
   );
@@ -531,7 +710,7 @@ function HealthEditor({ m, record, onCancel, onSaved }: {
   return (
     <form onSubmit={save} className="stack" noValidate style={{ marginTop: 12 }}>
       {record.form_version !== "v2" && (
-        <p className="notice notice--info">זו הצהרה בפורמט הישן. התשובות הקודמות מופיעות למטה לעיון, וצריך לסמן כן או לא בכל שאלה.</p>
+        <p className="notice notice--info">זו הצהרה בפורמט הקודם. התשובות הקודמות מופיעות למטה לעיון, ויש לסמן כן או לא בכל שאלה.</p>
       )}
       {record.form_version !== "v2" && <HealthView a={record.answers} />}
       <HealthFields a={a} set={set} errors={errors} idPrefix="he" />
@@ -547,6 +726,7 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ username: string; temp_password: string } | null>(null);
@@ -556,7 +736,9 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.createUsernameUser({ username, full_name: fullName, phone }));
+      const r = await api.createUsernameUser({ username, full_name: fullName, phone });
+      if (email.trim()) await api.setMemberEmailByUsername(r.username, email.trim().toLowerCase()).catch(() => {});
+      setResult(r);
       await onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -568,13 +750,13 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
   if (result)
     return (
       <div className="stack">
-        <p className="notice notice--ok">החשבון נוצר ומאושר. כדאי לשלוח את הפרטים עכשיו, הסיסמה לא תוצג שוב.</p>
+        <p className="notice notice--ok">החשבון נוצר ואושר. מומלץ לשלוח את הפרטים כעת, כי הסיסמה לא תוצג שוב.</p>
         <p>שם משתמש:</p>
         <p className="secret">{result.username}</p>
         <p>סיסמה זמנית:</p>
         <p className="secret">{result.temp_password}</p>
         <ShareCredentials kind="new" name={fullName} username={result.username} password={result.temp_password} phone={phone.trim() || null} />
-        <p className="row-sub">בכניסה הראשונה בוחרים סיסמה חדשה.</p>
+        <p className="row-sub">בכניסה הראשונה תתבקש בחירת סיסמה חדשה.</p>
         <button type="button" className="btn btn--primary btn--block" onClick={onClose}>סיום</button>
       </div>
     );
@@ -584,7 +766,7 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
       <Field label="שם מלא">
         {({ id }) => <input id={id} className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required />}
       </Field>
-      <Field label="שם משתמש" hint="באנגלית, לדוגמה michal.l">
+      <Field label="שם משתמש" hint="באותיות לועזיות, לדוגמה michal.l">
         {({ id, describedBy }) => (
           <input id={id} className="input input--ltr" value={username} onChange={(e) => setUsername(e.target.value)}
                  aria-describedby={describedBy} autoCapitalize="off" spellCheck={false} required />
@@ -593,10 +775,17 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
       <Field label="טלפון (לא חובה)">
         {({ id }) => <input id={id} className="input input--ltr" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
       </Field>
+      <Field label="אימייל (מומלץ)" hint="לכתובת זו יישלחו הקבלות על תשלומים באפליקציה. ללא אימייל, הקבלה נשמרת במורנינג בלבד."
+        error={email.trim() && !isEmail(email) ? "כתובת האימייל אינה תקינה" : undefined}>
+        {({ id, describedBy }) => (
+          <input id={id} className="input input--ltr" type="email" inputMode="email" autoCapitalize="off" value={email}
+            aria-describedby={describedBy} onChange={(e) => setEmail(e.target.value)} />
+        )}
+      </Field>
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="btn-row">
-        <button type="submit" className="btn btn--primary" disabled={busy || !username.trim() || fullName.trim().length < 2}>
-          {busy ? "רגע…" : "יצירת חשבון"}
+        <button type="submit" className="btn btn--primary" disabled={busy || !username.trim() || fullName.trim().length < 2 || (!!email.trim() && !isEmail(email))}>
+          {busy ? "רק רגע…" : "יצירת חשבון"}
         </button>
         <button type="button" className="btn btn--ghost" onClick={onClose}>ביטול</button>
       </div>
@@ -604,4 +793,20 @@ function CreateUser({ onDone, onClose }: { onDone: () => Promise<void>; onClose:
   );
 }
 
-const c_title = (e: Entitlement) => `${e.title}, ${e.entries_left} כניסות נשארו`;
+const c_title = (e: Entitlement) => `${e.title}, נותרו ${e.entries_left} כניסות`;
+
+function WhatsappIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
+    </svg>
+  );
+}
+
+/** ללקוח בלי כרטיסייה בתוקף: מתי נגמרה האחרונה */
+function lastCardText(m: Member): string {
+  const last = [...m.entitlements].sort((a, b) => b.valid_until.localeCompare(a.valid_until))[0];
+  if (!last) return "טרם נרכשה כרטיסייה";
+  if (last.status === "used_up") return `הכרטיסייה נוצלה (עד ${formatDate(last.valid_until)})`;
+  return `הכרטיסייה הסתיימה ב-${formatDate(last.valid_until)}`;
+}

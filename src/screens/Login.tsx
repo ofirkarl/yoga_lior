@@ -86,12 +86,12 @@ export function Login() {
           className="btn btn--primary btn--block"
           disabled={busy !== null || !username.trim() || !password}
         >
-          {busy === "password" ? "רגע…" : "כניסה"}
+          {busy === "password" ? "רק רגע…" : "כניסה"}
         </button>
       </form>
 
       <p className="hint" style={{ marginTop: "1.5rem", color: "var(--muted)" }}>
-        אין לך חשבון Google ועוד לא קיבלת שם משתמש? ליאור תשלח לך פרטי כניסה.
+        אין לך חשבון Google ועדיין לא קיבלת שם משתמש? ליאור תשלח אלייך את פרטי הכניסה.
       </p>
 
       <p className="hint" style={{ marginTop: "1rem" }}>

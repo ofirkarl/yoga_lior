@@ -1,11 +1,22 @@
 // גרסת הדגמה של שכבת הנתונים, לתצוגה מקדימה ובדיקות בלי Supabase.
 // בוחרים מצב בכתובת: ?s=login | password | pending | health | main
-import type { ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct } from "../src/lib/types";
+import type { OpenWorkshop, PendingRefund, ImportedBalance, AdminSession, AttendMode, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, Product, Profile, ScheduleItem, ShopProduct, Workshop } from "../src/lib/types";
 
 export type Session = { user: { id: string } };
 
 const scenario = location.hash.slice(1) || new URLSearchParams(location.search).get("s") || "main";
 const DAY = 86_400_000;
+/** ימי סדנת הדוגמה: שישי ושבת בעוד כשבועיים, ב-10:00 */
+const wsDay = (i: number) => { const d = new Date(Date.now() + 14 * DAY); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7) + i); d.setHours(10, 0, 0, 0); return d.toISOString(); };
+// השתתפות בסדנה של התלמידה המדומה, ובקשות ביטול שממתינות לליאור
+let wsBooking: MyBooking | null = {
+  id: "bws1", status: "booked", mode: "studio", offer_expires_at: null, offer_open: false,
+  session: { id: "ws2", title: "סדנת סוף שבוע", starts_at: wsDay(1), duration_min: 240, cancel_deadline: wsDay(1), status: "scheduled", kind: "workshop" },
+};
+let refunds: PendingRefund[] = [
+  { booking_id: "cr1", user_id: "u3", full_name: "נועה ברק", phone: "0527654321", title: "סדנת סוף שבוע", starts_at: wsDay(0),
+    cancelled_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), paid: 550, refund: 261, ticket: "סדנת סוף שבוע, שני הימים", ticket_days: 2 },
+];
 
 let session: Session | null = scenario === "login" ? null : { user: { id: "u1" } };
 const listeners = new Set<(s: Session | null) => void>();
@@ -62,6 +73,16 @@ for (let d = 0; d < 35; d++) {
     });
   }
 }
+// הדגמה: סדנה בעוד 10 ימים
+{
+  const s = at(10, 15, 0);
+  sessions.push({ ...sessions[0], session_id: "wsx", title: "סופ״ש בנושא פראנה", kind: "workshop", starts_at: s.toISOString(), duration_min: 150,
+    status: "scheduled", zoom_enabled: false, cancel_deadline: deadline(s), booked_studio: 3, booked_zoom: 0, waitlist_count: 0 });
+  const s2 = at(11, 15, 0);
+  sessions.push({ ...sessions[0], session_id: "wsy", title: "סופ״ש בנושא פראנה", kind: "workshop", starts_at: s2.toISOString(), duration_min: 150,
+    status: "scheduled", zoom_enabled: false, cancel_deadline: deadline(s2), booked_studio: 1, booked_zoom: 0, waitlist_count: 0 });
+  sessions.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
 // הדגמה: הרשמה לשיעור הראשון, וזום בשיעור החמישי
 const mark = (i: number, mode: AttendMode) => {
   const s = sessions[i];
@@ -87,10 +108,10 @@ const mockOrders: Order[] = [
 ];
 
 const ents: Entitlement[] = [
-  { id: "e1", title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio", entries_total: 10, entries_left: 3,
+  { id: "e1", title: "כרטיסייה 10 כניסות – 6 שבועות", mode: "studio", entries_total: 10, entries_left: scenario === "last" ? 1 : 3, product_id: "p4",
     valid_from: "2026-10-20", valid_until: new Date(Date.now() + 5 * DAY).toISOString().slice(0, 10), status: "active" },
-  { id: "e2", title: "כרטיסיית זום 4 כניסות", mode: "zoom", entries_total: 4, entries_left: 3,
-    valid_from: "2026-11-01", valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active" },
+  ...(scenario === "nozoom" ? [] : [{ id: "e2", title: "כרטיסיית זום 4 כניסות", mode: "zoom" as const, entries_total: 4, entries_left: 3,
+    valid_from: "2026-11-01", valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active" as const }]),
   { id: "e0", title: "שיעור ניסיון", mode: "studio", entries_total: 1, entries_left: 0,
     valid_from: "2026-10-10", valid_until: "2026-10-16", status: "used_up" },
 ];
@@ -140,7 +161,20 @@ export const api = {
       { id: "p2", name: "שיעור בודד", kind: "single", mode: "studio", price_ils: 90, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p3", name: "כרטיסייה 5 כניסות", kind: "punch", mode: "studio", price_ils: 375, entries: 5, validity_days: 42, available: true, pending_order: null },
       { id: "p4", name: "כרטיסייה 10 כניסות", kind: "punch", mode: "studio", price_ils: 650, entries: 10, validity_days: 42, available: true, pending_order: null },
+      { id: "p6", name: "שיעור זום בודד", kind: "single", mode: "zoom", price_ils: 40, entries: 1, validity_days: 7, available: true, pending_order: null },
       { id: "p5", name: "זום, 4 שיעורים", kind: "punch", mode: "zoom", price_ils: 140, entries: 4, validity_days: 60, available: true, pending_order: null },
+      { id: "w1a", name: "סדנת סוף שבוע, יום שישי", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true, workshop_id: "w1" },
+      { id: "w1b", name: "סדנת סוף שבוע, יום שבת", kind: "single", mode: "studio", price_ils: 300, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws2", session_starts_at: wsDay(1), sold_out: false, workshop_id: "w1" },
+      { id: "w1c", name: "סדנת סוף שבוע, שני הימים", kind: "punch", mode: "studio", price_ils: 550, entries: 2, validity_days: 1, available: true, pending_order: null,
+        description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", session_id: "ws1", session_starts_at: wsDay(0), sold_out: true, workshop_id: "w1" },
+      { id: "w2b", name: "סופ״ש בנושא פראנה, יום שבת", kind: "single", mode: "studio", price_ils: 200, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: null, session_id: "wsy", session_starts_at: sessions.find((x) => x.session_id === "wsy")?.starts_at, sold_out: false, workshop_id: "w2" },
+      { id: "w2c", name: "סופ״ש בנושא פראנה, שני הימים", kind: "punch", mode: "studio", price_ils: 400, entries: 2, validity_days: 1, available: true, pending_order: null,
+        description: null, session_id: "wsx", session_starts_at: sessions.find((x) => x.session_id === "wsx")?.starts_at, sold_out: false, workshop_id: "w2" },
+      { id: "w2a", name: "סופ״ש בנושא פראנה, יום שישי", kind: "single", mode: "studio", price_ils: 200, entries: 1, validity_days: 1, available: true, pending_order: null,
+        description: "תרגול נשימה ופראנאיאמה לכל הרמות.", session_id: "wsx", session_starts_at: sessions.find((x) => x.session_id === "wsx")?.starts_at, sold_out: false, workshop_id: "w2" },
     ] as ShopProduct[];
   },
   async createOrder(pid: string) {
@@ -181,14 +215,27 @@ export const api = {
       id: s.my_booking_id!, status: s.my_status!, mode: s.my_mode!,
       offer_expires_at: s.my_offer_expires_at, offer_open: s.my_offer_open,
       session: { id: s.session_id, title: s.title, starts_at: s.starts_at, duration_min: s.duration_min, cancel_deadline: s.cancel_deadline, status: s.status },
-    }));
+    })).concat(wsBooking ? [{ ...wsBooking, session: { ...wsBooking.session } }] : []);
   },
+  async workshopCancelQuote() { await wait(); return { refund_due: true, paid: 300, refund: 285, ticket_days: 1 }; },
+  async cancelWorkshopBooking() { await wait(); wsBooking = null; return true; },
+  async getPendingRefunds(): Promise<PendingRefund[]> { await wait(); return refunds.map((r) => ({ ...r })); },
+  async markRefunded(id: string) { await wait(); refunds = refunds.filter((r) => r.booking_id !== id); },
   async getZoomLink() { return "https://zoom.us/j/000"; },
 
   /* ---------- ניהול ---------- */
-  async deleteMember() { return "deleted" as const; },
+  async deleteMember(id: string) {
+    await wait(); const m = members.find((x) => x.id === id);
+    if (m) { m.deleted_at = new Date().toISOString(); m.archived_at ??= m.deleted_at; m.status = "blocked"; }
+  },
+  async restoreMember(id: string) {
+    await wait(); const m = members.find((x) => x.id === id);
+    if (m) { m.deleted_at = null; m.archived_at = null; m.status = "active"; }
+  },
+  async purgeMember(id: string) { await wait(); const i = members.findIndex((x) => x.id === id); if (i >= 0) members.splice(i, 1); return "deleted" as const; },
   async setArchived() {},
   async resetEntitlement() { await wait(); },
+  async lastOnlinePayment() { return scenario === "pay" ? new Date(Date.now() - 3 * 3_600_000).toISOString() : null; },
   async getOnlinePayments() { return { on: scenario === "pay", docType: 320 as const }; },
   async setOnlinePayments() {},
   async startCheckout() { await wait(); return location.pathname + "?tab=card&paid=6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b#pay"; },
@@ -196,7 +243,12 @@ export const api = {
   async getMemberReceipts() { await wait(); return mockOrders.filter((o) => o.status === "paid").map((o) => ({ ...o, has_receipt: true })); },
   async getReceiptLink() { await wait(); return "https://example.com/receipt.pdf"; },
   async sendReceipt(_id: string, email?: string) { await wait(); return email || "dana@example.com"; },
-  async getOrderStatus() { await wait(); return "paid" as const; },
+  async getOrderStatus() {
+    await wait();
+    if (!ents.some((e) => e.id === "e-new")) ents.push({ id: "e-new", title: "כרטיסייה מיוחדת", mode: "studio", entries_total: 10, entries_left: 10,
+      valid_from: new Date().toISOString().slice(0, 10), valid_until: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10), status: "active", created_at: new Date().toISOString() });
+    return "paid" as const;
+  },
   async getClassRules() { return { auto: true, min: 3, morningTime: "20:00", eveningHours: 3 }; },
   async setClassRules() {},
   async getKeepOpen() { return [] as string[]; },
@@ -274,8 +326,32 @@ export const api = {
   async getMyHealthDeclaration() { return health ? this.getHealthDeclaration() : null; },
   async updateHealthDeclaration() { await wait(); },
   async requestHealthRefill() { await wait(); },
+  async getWorkshop(id: string): Promise<Workshop> {
+    await wait();
+    if (id === "wsl") return { id: null, legacy: true, title: "סופ״ש בנושא פראנה", description: null, capacity: 8, price_day: null, price_both: null, sold: 0,
+      days: [{ id: "wsl", starts_at: wsDay(7), duration_min: 150, status: "scheduled", booked: 0 }] };
+    return { id: "w1", title: "סדנת סוף שבוע", description: "יומיים של תרגול עמוק, נשימה ומדיטציה.", capacity: 8, price_day: 300, price_both: 550, sold: 9,
+      days: [{ id: "ws1", starts_at: wsDay(0), duration_min: 240, status: "scheduled", booked: 8 }, { id: "ws2", starts_at: wsDay(1), duration_min: 240, status: "scheduled", booked: 5 }] };
+  },
+  async saveWorkshop() { await wait(); return "w1"; },
+  async announceWorkshop() { await wait(); return true; },
+  async getOpenWorkshops(): Promise<OpenWorkshop[]> {
+    await wait();
+    const x = sessions.find((y) => y.session_id === "wsx")!;
+    return [{ id: "w2", title: "סופ״ש בנושא פראנה", description: "תרגול נשימה ופראנאיאמה לכל הרמות.", price_day: 200, price_both: 400,
+      days: [{ session_id: "wsx", starts_at: x.starts_at, duration_min: 150, places_left: 3 },
+        { session_id: "wsy", starts_at: sessions.find((y) => y.session_id === "wsy")!.starts_at, duration_min: 150, places_left: 7 }], mine: 0 }];
+  },
+  async deleteWorkshop() { await wait(); },
   async getAdminSessions(): Promise<AdminSession[]> {
     await wait();
+    const ws = (id: string, i: number, n: number): AdminSession => ({
+      id, title: "סדנת סוף שבוע", kind: "workshop", workshop_id: "w1", starts_at: wsDay(i), duration_min: 240, status: "scheduled", cancel_reason: null,
+      min_participants: 0, max_participants: 8, cancel_deadline: wsDay(i),
+      bookings: Array.from({ length: n }, (_, j) => ({ id: `${id}-${j}`, created_at: new Date(Date.now() - j * 3600_000).toISOString(), status: "booked" as const, mode: "studio" as AttendMode,
+        profile: { id: `m${j}`, full_name: ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "הילה כץ"][j], phone: null } })),
+    });
+    if (sessionStorage.getItem("classes-view") === "workshops") return [ws("ws1", 0, 8), ws("ws2", 1, 5), { ...ws("wsl", 7, 0), title: "סופ״ש בנושא פראנה", workshop_id: null }];
     const names = ["דנה כהן", "מיכל לוי", "רונית אברהם", "שירה גולן", "יעל מזרחי", "נועה פרץ", "תמר שלו", "אורית בן דוד", "הילה כץ"];
     const past: ScheduleItem = { ...sessions[0], session_id: "past", title: "רמה 2", starts_at: new Date(Date.now() - DAY).toISOString(), booked_studio: 4, booked_zoom: 0, my_status: null };
     return [past, ...sessions.slice(0, 8)].map((x, i) => ({
@@ -292,6 +368,8 @@ export const api = {
   async cancelSession() { await wait(); return 3; },
   async markAttendance() { await wait(); },
   async generateSessions() { await wait(); return 0; },
+  async setMemberEmail() { await wait(); },
+  async setMemberEmailByUsername() { await wait(); },
   async createUsernameUser(p: { username: string }) { await wait(); return { username: p.username, temp_password: "Kp7rQx9mTa3w" }; },
   async listBalances(): Promise<ImportedBalance[]> { await wait(); return balances.map((b) => ({ ...b })); },
   async importBalances(rows: { full_name: string; email: string | null; phone: string | null; entries_left: number; valid_until: string }[]) {
@@ -317,7 +395,7 @@ const products: Product[] = [
   { id: "p5", name: "כרטיסייה 10 כניסות – 6 שבועות", kind: "punch", mode: "studio", price_ils: 650, entries: 10, validity_days: 42, active: true },
 ];
 
-const mk = (id: string, full_name: string, status: "pending" | "active", cards: Entitlement[] = []): Member => ({
+const mk = (id: string, full_name: string, status: "pending" | "active" | "blocked", cards: Entitlement[] = []): Member => ({
   id, full_name, status, phone: "050-0000000", email: `${id}@example.com`, username: null, role: "trainee",
   must_change_password: false, created_at: new Date(Date.now() - 3 * DAY).toISOString(), entitlements: cards, archived_at: null,
 });
@@ -326,7 +404,7 @@ const card = (left: number, days: number): Entitlement => ({ id: `c${left}${days
 const members: Member[] = [
   mk("m7", "נועה פרץ", "pending"), mk("m8", "קרן אלון", "pending"),
   mk("m1", "דנה כהן", "active", [card(3, 5)]), mk("m2", "מיכל לוי", "active", [card(1, 30)]),
-  mk("m3", "רונית אברהם", "active", [card(7, 25)]), mk("m4", "שירה גולן", "active", []),
+  mk("m3", "רונית אברהם", "active", [card(7, 25)]), { ...mk("m4", "שירה גולן", "active", []), email: null, username: "shira.g" },
   { ...mk("m5", "יעל מזרחי", "active", []), archived_at: new Date(Date.now() - 40 * DAY).toISOString() },
 ];
 const balances: ImportedBalance[] = [

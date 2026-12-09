@@ -7,7 +7,9 @@ import {
 import type { ActivityItem, Dashboard, DashboardSession } from "../lib/types";
 import { Collapse, Loading, SubPage } from "../components/ui";
 import { PushCard } from "./PushCard";
+import { openMembersWith } from "./Members";
 import { PendingOrders } from "./PendingOrders";
+import { PendingRefunds } from "./PendingRefunds";
 import { BackupCard } from "./BackupCard";
 import { SystemStatus } from "./SystemStatus";
 import { takeReturnParam } from "../lib/returnParams";
@@ -19,6 +21,7 @@ type Detail = "week" | "revenue" | "expiring";
 export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => void }) {
   const [d, setD] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedShown, setFeedShown] = useState(10);
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const [auto, setAuto] = useState(true);
   const [keepBusy, setKeepBusy] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
     try {
       const dash = await api.getDashboard();
       setD(dash);
-      // "לא לבטל" והאם הביטול האוטומטי פועל. אם זה נכשל, חדר הבקרה עדיין מוצג.
+      // "קיום ללא מינימום" והאם הביטול האוטומטי פועל. אם זה נכשל, חדר הבקרה עדיין מוצג.
       try {
         const [kept, rules] = await Promise.all([api.getKeepOpen(dash.upcoming.map((s) => s.session_id)), api.getClassRules()]);
         setKeep(new Set(kept));
@@ -87,15 +90,19 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
     return (
       <main id="main" className="page">
         <p className="notice notice--error" role="alert">{error}</p>
-        <button type="button" className="btn btn--primary btn--block" onClick={load}>ניסיון נוסף</button>
+        <button type="button" className="btn btn--primary btn--block" onClick={load}>לנסות שוב</button>
       </main>
     );
-  if (!d) return <Loading label="טוען את חדר הבקרה…" />;
+  if (!d) return <Loading label="חדר הבקרה בטעינה…" />;
 
   const now = Date.now();
   const low = d.upcoming.filter(
     (s) => s.status === "scheduled" && s.studio + s.zoom < s.min && new Date(s.cancel_deadline).getTime() > now,
   );
+  // כרטיס נפרד רק כשיש מה לעשות עכשיו: ביטול אוטומטי פעיל ומועד הביטול ב-24 השעות הקרובות.
+  // כל השאר מסוכם בשורה אחת שמובילה ל"השבוע הקרוב".
+  const urgent = auto ? low.filter((s) => new Date(s.cancel_deadline).getTime() - now < 24 * 3_600_000) : [];
+  const lowRest = low.length - urgent.length;
   const k = d.kpis;
 
   return (
@@ -109,19 +116,19 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
       <section aria-labelledby="kpis">
         <h2 id="kpis" className="visually-hidden">מספרים עיקריים</h2>
         <KpiGrid tiles={[
-          { id: "members", value: String(k.active_members), label: "מתאמנים פעילים", onClick: () => go("members") },
+          { id: "members", value: String(k.active_members), label: "לקוחות", onClick: () => { openMembersWith("all"); go("members"); } },
           { id: "pending", value: String(k.pending_members), label: "ממתינות לאישור", alert: k.pending_members > 0, onClick: () => go("members") },
           { id: "week", value: String(k.classes_week), label: "שיעורים בשבוע הקרוב", onClick: () => setDetail("week") },
           { id: "revenue", value: formatMoney(k.revenue_month), label: "הכנסות החודש", onClick: () => setDetail("revenue") },
-          { id: "expiring", value: String(d.expiring.length), label: "כרטיסיות שעומדות להיגמר", alert: d.expiring.length > 0, onClick: () => setDetail("expiring") },
-          { id: "cards", value: String(k.active_cards), label: "כרטיסיות בתוקף", onClick: () => go("members") },
+          { id: "expiring", value: String(d.expiring.length), label: "כרטיסיות שעומדות להסתיים", alert: d.expiring.length > 0, onClick: () => setDetail("expiring") },
+          { id: "cards", value: String(k.active_cards), label: "כרטיסיות בתוקף", onClick: () => { openMembersWith("valid"); go("members"); } },
           { id: "visits", value: String(k.visits_month), label: "כניסות החודש", onClick: () => go("classes") },
         ]} />
       </section>
 
-      {testState === "waiting" && <p className="notice notice--info" role="status">תשלום הבדיקה עבר. מחכים לאישור ממורנינג…</p>}
-      {testState === "paid" && <p className="notice notice--ok" role="status">הבדיקה הצליחה: מורנינג אישרה את התשלום והפיקה מסמך. אפשר להפעיל תשלום באפליקציה בהגדרות.</p>}
-      {testState === "slow" && <p className="notice notice--error" role="alert">התשלום עבר, אבל האישור ממורנינג לא הגיע תוך דקה וחצי. כדאי לבדוק במורנינג שהמסמך הופק, ולספר לאופיר.</p>}
+      {testState === "waiting" && <p className="notice notice--info" role="status">תשלום הבדיקה בוצע. ממתינים לאישור ממורנינג…</p>}
+      {testState === "paid" && <p className="notice notice--ok" role="status">הבדיקה הצליחה: מורנינג אישרה את התשלום והפיקה מסמך. כעת ניתן להפעיל תשלום באפליקציה, בהגדרות.</p>}
+      {testState === "slow" && <p className="notice notice--error" role="alert">התשלום בוצע, אך האישור ממורנינג לא התקבל בתוך דקה וחצי. מומלץ לוודא במורנינג שהמסמך הופק, ולעדכן את אופיר.</p>}
       {testState === "failed" && <p className="notice notice--error" role="alert">תשלום הבדיקה לא הושלם.</p>}
 
       {/* דברים שדורשים תשומת לב */}
@@ -129,7 +136,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         <section aria-labelledby="attn">
           <h2 id="attn" className="visually-hidden">דורש תשומת לב</h2>
           <ul className="alert-list">
-            {low.map((s) => {
+            {urgent.map((s) => {
               const kept = keep.has(s.session_id);
               const n = s.studio + s.zoom;
               return (
@@ -137,13 +144,13 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
                   <span>
                     <strong>{formatShortWhen(s.starts_at)}, {s.title}: נרשמו {n} מתוך מינימום {s.min}</strong>
                     {kept
-                      ? "השיעור יתקיים גם בלי מינימום."
+                      ? "השיעור יתקיים גם ללא מינימום נרשמים."
                       : auto
                         ? <>אם לא יירשמו {s.min} עד {formatDeadline(s.cancel_deadline)}, השיעור יבוטל אוטומטית.</>
-                        : <>מועד הביטול: {formatDeadline(s.cancel_deadline)}. הביטול האוטומטי כבוי.</>}
+                        : <>מועד הביטול: {formatDeadline(s.cancel_deadline)}. הביטול האוטומטי מושבת.</>}
                     {(auto || kept) && (
                       <button type="button" className="alert-link" disabled={keepBusy === s.session_id} onClick={() => toggleKeep(s.session_id, !kept)}>
-                        {kept ? "להחזיר ביטול אוטומטי" : "לא לבטל"}
+                        {kept ? "החזרת הביטול האוטומטי" : "קיום ללא מינימום"}
                         <span className="visually-hidden"> את {s.title}, {formatShortWhen(s.starts_at)}</span>
                       </button>
                     )}
@@ -151,6 +158,15 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
                 </li>
               );
             })}
+            {lowRest > 0 && (
+              <li className="alert-item alert-item--info">
+                <span>
+                  <strong>{lowRest === 1 ? "שיעור אחד" : `${lowRest} שיעורים`} בשבוע הקרוב {urgent.length ? "עוד " : ""}מתחת למינימום</strong>
+                  {auto ? "יבוטלו אוטומטית אם לא יירשמו מספיק משתתפים עד מועד הביטול." : "הביטול האוטומטי מושבת, ולכן הם יתקיימו."}
+                  <button type="button" className="alert-link" onClick={() => setDetail("week")}>לפירוט השבוע הקרוב</button>
+                </span>
+              </li>
+            )}
             {d.pending.length > 0 && (
               <li className="alert-item alert-item--info">
                 <span>
@@ -165,15 +181,23 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         </section>
       )}
 
+      <PendingRefunds onChanged={load} />
       <PendingOrders onChanged={load} />
 
       {/* פעילות */}
-      <Collapse id="cr-act" title="פעילות אחרונה">
+      <Collapse id="cr-act" title="פעילות אחרונה" meta={d.activity.length ? `${d.activity.length} אחרונות` : undefined}>
         <div className="card">
           {d.activity.length === 0 ? (
-            <p className="empty">עוד אין פעילות.</p>
+            <p className="empty">טרם נרשמה פעילות.</p>
           ) : (
-            <ul className="feed">{d.activity.map((a, i) => <FeedItem key={i} a={a} />)}</ul>
+            <>
+              <ul className="feed">{d.activity.slice(0, feedShown).map((a, i) => <FeedItem key={i} a={a} />)}</ul>
+              {d.activity.length > feedShown && (
+                <button type="button" className="btn btn--ghost btn--block" onClick={() => setFeedShown((n) => n + 10)}>
+                  עוד {Math.min(10, d.activity.length - feedShown)}
+                </button>
+              )}
+            </>
           )}
         </div>
       </Collapse>
@@ -182,7 +206,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
           {d.upcoming.length === 0 ? (
             <p className="empty">אין שיעורים בשבוע הקרוב.</p>
           ) : (
-            <ul className="row-list">{d.upcoming.map((s) => <WeekRow key={s.session_id} s={s} />)}</ul>
+            <ul className="row-list">{d.upcoming.map((s) => (
+              <WeekRow key={s.session_id} s={s} auto={auto} kept={keep.has(s.session_id)} busy={keepBusy === s.session_id}
+                onKeep={(v) => toggleKeep(s.session_id, v)} />
+            ))}</ul>
           )}
         </div>
         <button type="button" className="btn btn--secondary btn--block" onClick={() => { setDetail(null); go("classes"); }}>לכל השיעורים</button>
@@ -207,10 +234,10 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
         </div>
       </SubPage>
 
-      <SubPage open={detail === "expiring"} title="כרטיסיות שעומדות להיגמר" onClose={() => setDetail(null)}>
+      <SubPage open={detail === "expiring"} title="כרטיסיות שעומדות להסתיים" onClose={() => setDetail(null)}>
         <div className="card">
           {d.expiring.length === 0 ? (
-            <p className="empty">אין כרגע כרטיסיות שעומדות להיגמר.</p>
+            <p className="empty">אין כרגע כרטיסיות שעומדות להסתיים.</p>
           ) : (
             <ul className="row-list">
               {d.expiring.map((e) => (
@@ -341,12 +368,14 @@ function KpiGrid({ tiles }: { tiles: Tile[] }) {
           );
         })}
       </div>
-      <p className="kpi-hint">{dragging ? "גוררים למקום החדש ומשחררים" : "לחיצה ארוכה וגרירה משנה את סדר הקוביות"}</p>
+      <p className="kpi-hint">{dragging ? "יש לגרור למקום החדש ולשחרר" : "לחיצה ארוכה וגרירה משנות את סדר הקוביות"}</p>
     </>
   );
 }
 
-function WeekRow({ s }: { s: DashboardSession }) {
+function WeekRow({ s, auto, kept, busy, onKeep }: {
+  s: DashboardSession; auto: boolean; kept: boolean; busy: boolean; onKeep: (keep: boolean) => void;
+}) {
   const total = s.studio + s.zoom;
   const cancelled = s.status === "cancelled";
   const pct = Math.min(100, Math.round((s.studio / s.max) * 100));
@@ -368,9 +397,18 @@ function WeekRow({ s }: { s: DashboardSession }) {
           </div>
           {(lowNow || s.waitlist > 0) && (
             <p className="row-sub">
-              {lowNow && `עוד ${s.min - total} למינימום`}
+              {lowNow && `חסרים ${s.min - total} למינימום`}
               {lowNow && s.waitlist > 0 && " · "}
               {s.waitlist > 0 && `${s.waitlist} ברשימת המתנה`}
+            </p>
+          )}
+          {lowNow && (auto || kept) && new Date(s.cancel_deadline).getTime() > Date.now() && (
+            <p className="row-sub" style={{ margin: 0 }}>
+              {kept ? "יתקיים גם ללא מינימום נרשמים. " : `יבוטל אוטומטית אם לא יירשמו עד ${formatDeadline(s.cancel_deadline)}. `}
+              <button type="button" className="alert-link" disabled={busy} onClick={() => onKeep(!kept)}>
+                {kept ? "החזרת הביטול האוטומטי" : "קיום ללא מינימום"}
+                <span className="visually-hidden"> את {s.title}, {formatShortWhen(s.starts_at)}</span>
+              </button>
             </p>
           )}
         </>
@@ -383,7 +421,7 @@ function RevenueBars({ months }: { months: { month: string; total: number }[] })
   const max = Math.max(1, ...months.map((m) => m.total));
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption className="row-sub">הכנסות לפי חודש, חצי שנה אחרונה</figcaption>
+      <figcaption className="row-sub">הכנסות לפי חודש, בחצי השנה האחרונה</figcaption>
       <div className="bars" role="list">
         {months.map((m, i) => (
           <div key={m.month} role="listitem" className={`bar${i === months.length - 1 ? " bar--current" : ""}`}

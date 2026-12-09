@@ -5,14 +5,14 @@ const APP_URL = "https://yoga-lior.vercel.app";
 function message(kind: "new" | "reset", name: string, username: string, password: string): string {
   const first = name.trim().split(/\s+/)[0] || "";
   const opening = kind === "new"
-    ? `שלום${first ? ` ${first}` : ""}, נפתח לך חשבון באפליקציה של יוגה עם ליאור.`
+    ? `שלום${first ? ` ${first}` : ""}, נפתח עבורך חשבון באפליקציה של יוגה עם ליאור.`
     : `שלום${first ? ` ${first}` : ""}, הסיסמה לאפליקציה של יוגה עם ליאור אופסה.`;
   return [
     opening,
     `כניסה: ${APP_URL}`,
     `שם משתמש: ${username}`,
     `סיסמה זמנית: ${password}`,
-    "בכניסה הראשונה בוחרים סיסמה חדשה.",
+    "בכניסה הראשונה תתבקש בחירת סיסמה חדשה.",
   ].join("\n");
 }
 
@@ -33,7 +33,7 @@ export function ShareCredentials({ kind, name, username, password, phone }: {
       await navigator.clipboard.writeText(text);
       toast("ההודעה הועתקה.");
     } catch {
-      toast("לא הצלחתי להעתיק. אפשר להעתיק ידנית את הפרטים מלמעלה.");
+      toast("ההעתקה לא הצליחה. ניתן להעתיק את הפרטים שלמעלה באופן ידני.");
     }
   }
 
@@ -48,7 +48,7 @@ export function ShareCredentials({ kind, name, username, password, phone }: {
           : <button type="button" className="btn btn--ghost" onClick={copy}>העתקה</button>}
       </div>
       <p className="quiet" style={{ margin: ".5rem 0 0" }}>
-        {phone ? `ההודעה תיפתח מוכנה לשליחה ל־${phone}.` : "אין מספר טלפון, אז בוואטסאפ צריך לבחור את איש הקשר."}
+        {phone ? `ההודעה תיפתח מוכנה לשליחה ל־${phone}.` : "לא הוזן מספר טלפון, ולכן יש לבחור את איש הקשר בוואטסאפ."}
       </p>
     </div>
   );

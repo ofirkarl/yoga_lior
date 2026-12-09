@@ -7,12 +7,12 @@ import { InstallHelpButton } from "../components/InstallGuide";
 
 const TEXT = {
   admin: {
-    on: "המכשיר הזה מקבל התראה על בקשות הצטרפות והזמנות חדשות.",
+    on: "מכשיר זה מקבל התראות על בקשות הצטרפות והזמנות חדשות.",
     off: "הודעה לטלפון על כל בקשת הצטרפות חדשה והזמנה חדשה.",
   },
   member: {
-    on: "המכשיר הזה יקבל הודעה כשמתפנה מקום בשיעור שיש בו הרשמה לרשימת ההמתנה.",
-    off: "הודעה לטלפון כשמתפנה מקום בשיעור מלא, כדי לא לפספס את התור.",
+    on: "מכשיר זה יקבל הודעה כשמתפנה מקום בשיעור שבו נרשמת לרשימת ההמתנה.",
+    off: "הודעה לטלפון כשמתפנה מקום בשיעור מלא, כדי לא להחמיץ את התור.",
   },
 };
 
@@ -34,7 +34,7 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
       setState(s);
       if (s === "on") {
         const r = await api.sendTestPush();
-        toast(r.sent > 0 ? "ההתראות הופעלו. נשלחה התראת בדיקה לטלפון." : "ההתראות הופעלו.");
+        toast(r.sent > 0 ? "ההתראות הופעלו, ונשלחה התראת בדיקה לטלפון." : "ההתראות הופעלו.");
       }
     } catch (e) {
       toast(errorMessage(e));
@@ -47,7 +47,7 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
     setBusy(true);
     try {
       const r = await api.sendTestPush();
-      toast(r.sent > 0 ? "נשלחה התראת בדיקה." : "לא נמצא מכשיר פעיל. כדאי לכבות ולהפעיל מחדש.");
+      toast(r.sent > 0 ? "נשלחה התראת בדיקה." : "לא נמצא מכשיר פעיל. מומלץ לכבות ולהפעיל מחדש.");
     } catch (e) {
       toast(errorMessage(e));
     } finally {
@@ -59,7 +59,7 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
     setBusy(true);
     try {
       setState(await disablePush());
-      toast("ההתראות כובו במכשיר הזה.");
+      toast("ההתראות כובו במכשיר זה.");
     } catch (e) {
       toast(errorMessage(e));
     } finally {
@@ -77,7 +77,7 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
             <p style={{ margin: 0 }}>{text.on}</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="btn btn--secondary" onClick={test} disabled={busy}>שליחת התראת בדיקה</button>
-              <button type="button" className="btn btn--ghost" onClick={turnOff} disabled={busy}>כיבוי במכשיר הזה</button>
+              <button type="button" className="btn btn--ghost" onClick={turnOff} disabled={busy}>כיבוי במכשיר זה</button>
             </div>
           </>
         )}
@@ -85,19 +85,19 @@ export function PushCard({ audience = "admin" }: { audience?: "admin" | "member"
           <>
             <p style={{ margin: 0 }}>{text.off}</p>
             <button type="button" className="btn btn--primary btn--block" onClick={turnOn} disabled={busy}>
-              {busy ? "רגע…" : "הפעלת התראות"}
+              {busy ? "רק רגע…" : "הפעלת התראות"}
             </button>
           </>
         )}
         {state === "needs-install" && (
           <>
-            <p style={{ margin: 0 }}>באייפון, התראות עובדות רק כשהאפליקציה פתוחה מהאייקון במסך הבית.</p>
-            <InstallHelpButton label="איך מוסיפים למסך הבית" />
+            <p style={{ margin: 0 }}>באייפון, ההתראות פועלות רק כשהאפליקציה נפתחת מהסמל שבמסך הבית.</p>
+            <InstallHelpButton label="הוספה למסך הבית: הסבר" />
           </>
         )}
         {state === "denied" && (
           <p className="notice notice--warn" style={{ margin: 0 }}>
-            ההתראות חסומות בהגדרות של הטלפון. כדי לאפשר אותן: הגדרות ← התראות ← יוגה עם ליאור, ואז לרענן את הדף.
+            ההתראות חסומות בהגדרות הטלפון. כדי לאפשר אותן: הגדרות ← התראות ← יוגה עם ליאור, ולאחר מכן לרענן את הדף.
           </p>
         )}
       </div>

@@ -168,7 +168,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 
 .toast-region {
   position: fixed; inset-inline: 1rem; bottom: calc(var(--tabbar) + 1rem + env(safe-area-inset-bottom));
-  display: flex; justify-content: center; pointer-events: none; z-index: 50;
+  display: flex; justify-content: center; pointer-events: none; z-index: 95; /* מעל דפי הפירוט (90), אחרת אישורים בתוכם לא נראים */
 }
 .toast {
   background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 12px;
@@ -199,8 +199,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .meter > span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
 
 /* ---------- שבוע ---------- */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.week-nav .btn { min-width: var(--tap); padding-inline: 16px; }
 .week-label { font-weight: 500; text-align: center; flex: 1; }
 
 /* ---------- סרגל תחתון ---------- */
@@ -611,7 +609,10 @@ button.mat:active { transform: scale(.95); }
 .ticket-title { font-size: var(--t-sec); font-weight: 400; color: var(--muted); margin: 0 0 4px; }
 .ticket-count { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; }
 .ticket-count strong { font-family: inherit; font-size: 4rem; font-weight: 300; line-height: .95; }
-.punches { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; padding: 14px; background: var(--floor); border-radius: 18px; }
+.punches {
+  display: grid; grid-template-columns: repeat(var(--cols, 5), 22px); justify-content: center; gap: 8px 10px;
+  margin-bottom: 16px; padding: 14px; background: var(--floor); border-radius: 18px;
+}
 .punch { width: 22px; height: 44px; border-radius: 6px; border: 0; background: var(--surface); }
 .punch.is-left { background: var(--accent); }
 .ticket-until { margin: 0; font-size: var(--t-sec); color: var(--muted); }
@@ -771,14 +772,25 @@ strong, b { font-weight: 700; }
 .balance-n { font-size: var(--t-meta); font-weight: 500; line-height: 1.2; color: inherit; }
 .balance-chip.is-empty { background: var(--warn-bg); color: var(--ink); box-shadow: inset 0 -4px 0 var(--floor); }
 
-/* מעבר בין שבועות */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
-.week-range { font-size: var(--t-sec); color: var(--muted); text-align: center; }
+/* מעבר בין שבועות: סרגל אחד. הכפתורים בצדדים, הטווח והנקודות באמצע */
+.week-nav {
+  display: flex; align-items: center; gap: 4px; margin: 0 0 16px; padding: 4px;
+  background: var(--surface); border-radius: 10px; border-bottom: 4px solid var(--floor);
+}
+.week-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.week-range { display: grid; width: 100%; max-width: 100%; overflow: hidden; font-size: var(--t-body); font-weight: 700; color: var(--ink); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-range-txt { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; }
+
+
+
 .week-btn {
-  min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--surface);
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 48px; padding: 0 12px; border: 1.5px solid color-mix(in srgb, var(--strap) 45%, var(--strap-soft)); border-radius: 8px; background: var(--strap-soft);
   font: inherit; font-size: var(--t-sec); font-weight: 500; color: var(--strap-deep); cursor: pointer;
 }
-.week-btn:disabled { background: none; color: var(--faint); cursor: default; }
+.week-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--strap) 22%, var(--surface)); }
+.week-btn:disabled { background: none; border-color: var(--floor); border-style: dashed; color: var(--faint); cursor: default; }
+
 
 /* השבוע: קו ימים (מעיצוב 9) ועליו השיעורים */
 .week { list-style: none; margin: 0; padding: 0 20px 0 0; position: relative; }
@@ -814,17 +826,15 @@ strong, b { font-weight: 700; }
 .fold.is-booked .fold-state { color: var(--strap-deep); }
 .fold.is-cancelled .fold-time, .fold.is-cancelled .fold-title { color: var(--muted); text-decoration: line-through; }
 
-/* השיעור הבא: בפוקוס, בירוק הרצועה */
-.fold.is-focus { background: var(--strap); color: #fff; border-bottom-color: var(--strap-deep); padding: 20px 16px; }
-.fold.is-focus .fold-time { font-size: 1.625rem; width: 76px; }
+/* השיעור הבא: בפוקוס, במרווה רכה עם פס בצד */
+.fold.is-focus {
+  background: var(--strap-soft); border-inline-start: 4px solid var(--strap);
+  border-bottom-color: color-mix(in srgb, var(--strap) 30%, var(--strap-soft)); padding: 18px 16px;
+}
+.fold.is-focus .fold-time { font-size: 1.5rem; width: 72px; color: var(--strap-deep); }
 .fold.is-focus .fold-title { font-size: 1.125rem; }
-.fold.is-focus .fold-meta, .fold.is-focus .fold-note { color: var(--strap-soft); }
-.fold.is-focus .fold-state { color: #fff; }
-.fold.is-focus .text-btn { color: #fff; }
-.fold.is-focus .fold-btn.is-quiet { background: var(--strap-soft); }
-.fold.is-focus .fold-note { padding-inline-start: 88px; }
-.fold.is-focus .fold-zoom { margin-inline-start: 88px; }
-.fold.is-focus :focus-visible { outline-color: #fff; }
+.fold.is-focus .fold-note { padding-inline-start: 84px; }
+.fold.is-focus .fold-zoom { margin-inline-start: 84px; }
 
 /* סרגל הלשוניות: בהיר, עם קו דק. הלשונית הפעילה בירוק */
 .tabbar { background: var(--surface); border-radius: 0; border-top: 1px solid var(--line); box-shadow: none; }
@@ -892,6 +902,7 @@ strong, b { font-weight: 700; }
 .tag { display: inline-block; font-size: var(--t-meta, .875rem); color: var(--strap-deep); font-weight: 500; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field-pair > * { min-width: 0; }
+.field-pair--end { align-items: end; }
 .announcement { margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: color-mix(in srgb, #c69a63 16%, var(--surface, #f8f2e8)); border-inline-start: 4px solid #a97d48; white-space: pre-line; line-height: 1.55; }
 
 /* חלון: כותרת ואיקס */
@@ -951,7 +962,6 @@ strong, b { font-weight: 700; }
 .btn--danger:hover:not([disabled]) { background: color-mix(in srgb, var(--danger, #a3261e) 22%, var(--surface)); }
 .btn--google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775, inset 0 -3px 0 #d7d2c8; }
 .icon-btn { border: 0; background: var(--floor); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink) 18%, var(--floor)); }
-.week-btn { box-shadow: inset 0 -3px 0 var(--floor); }
 .settings-btn {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px;
   background: var(--strap); color: #fff; font: inherit; font-weight: 500; cursor: pointer;
@@ -1011,3 +1021,196 @@ strong, b { font-weight: 700; }
 .brand { display: flex; align-items: center; gap: 12px; margin: 8px 4px 28px; }
 .brand img { width: 56px; height: 56px; border-radius: 0; }
 .brand .brand-word { font-size: 28px; }
+
+/* כרטיסייה שנפתחה עכשיו, אחרי תשלום */
+.ticket--new { box-shadow: 0 0 0 2px var(--primary); }
+
+/* חיפוש עם כפתור ניקוי */
+.search-box { position: relative; }
+.search-box .input { padding-inline-end: 52px; }
+.search-box input[type="search"]::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.search-clear:hover { color: var(--ink); }
+
+/* כרטיס לקוח: פרטי קשר בראש */
+.sheet-title-note { font-size: var(--t-meta); font-weight: 400; color: var(--muted); }
+.member-head { display: grid; gap: 4px; }
+.member-head p { margin: 0; }
+.member-age { color: var(--muted); }
+.member-contact { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.member-contact a:not(.wa-btn) { font-size: 1.05rem; }
+.wa-btn {
+  width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%;
+  background: #e7f5ec; color: #1a7f45;
+}
+
+/* מסך שיעורים: קפיצה לתאריך */
+.date-jump { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 16px; }
+.date-jump .field { flex: 1; margin: 0; }
+
+/* בחירת סוג שיעור */
+.kind-pick { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.kind-pick legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
+.kind-option {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 16px;
+  background: var(--floor); cursor: pointer; min-height: 44px;
+}
+.kind-option input { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
+.kind-option.is-on { box-shadow: 0 0 0 2px var(--primary); background: var(--surface); }
+.kind-pick--pair { grid-template-columns: 1fr 1fr; }
+.kind-pick--pair legend { grid-column: 1 / -1; }
+.kind-pick--pair .kind-option { align-items: center; }
+.kind-pick--pair .kind-option input { margin-top: 0; }
+.kind-pick--pair .row-sub { white-space: nowrap; }
+
+/* כפתורי אייקון בראש מסך (לקוחות) */
+.head-actions { display: flex; gap: 8px; flex: none; }
+.icon-btn {
+  width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; border-radius: 50%;
+  background: var(--floor); color: var(--ink); cursor: pointer;
+}
+.icon-btn--primary { background: var(--primary); color: #fff; }
+.icon-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* סינון לקוחות לפי כרטיסייה */
+.segment--3 { grid-template-columns: repeat(3, 1fr); }
+.segment button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(46 38 32 / .12), inset 0 -2px 0 var(--floor); }
+.segment-num { font-size: var(--t-meta); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* אימייל לקבלות בכרטיס לקוח */
+.email-edit { display: grid; gap: 8px; margin-top: 4px; }
+
+/* כרטיסייה בכרטיס לקוח ובחלון החידוש: סוג, כניסות ותוקף בשורות נפרדות */
+.card-kind { margin: 0 0 8px; font-weight: 600; font-size: 1.05rem; }
+.card-facts { margin: 0; display: grid; gap: 4px; }
+.card-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card-facts dt { color: var(--muted); font-size: var(--t-sec); }
+.card-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.card-left { font-size: 1.35rem; }
+.renew-card { padding: 12px 16px; border-radius: 16px; background: var(--floor); }
+.renew-card .card-kind { margin: 0; }
+.renew-used { margin: 2px 0 0; color: var(--muted); font-size: var(--t-sec); }
+
+/* כפתור אישור מחיקה: מלא, כדי שיהיה ברור שזו הלחיצה שמבצעת */
+.btn--danger.btn--solid { background: var(--danger, #a3261e); color: #fff; box-shadow: none; }
+.btn--danger.btn--solid:hover:not([disabled]) { background: color-mix(in srgb, var(--danger, #a3261e) 85%, #000); }
+
+/* מוצר שאי אפשר לקנות עכשיו (יש כרטיסייה פעילה באותו מסלול): דהוי, ולחיצה מסבירה */
+.shop-item--blocked .shop-text, .shop-item--blocked .shop-price { opacity: .45; }
+
+/* עורך הסדנה */
+.field-label { font-weight: 600; margin: 4px 0; padding: 0; }
+.shop-item--soldout .shop-text, .shop-item--soldout .shop-price { opacity: .45; }
+
+/* =====================================================================
+   סדנאות: צבע טרקוטה רך, כדי שיבלטו בלוח ובחנות
+   ===================================================================== */
+:root {
+  --ws-bg: #f6e5d9;         /* טרקוטה רכה */
+  --ws-line: var(--cork);
+  --ws-ink: var(--cork-deep); /* 6.6:1 על ws-bg */
+}
+.fold--workshop { border-inline-start: 4px solid var(--ws-line); padding-block: 18px; }
+.fold--workshop .fold-title { font-size: 1.0625rem; }
+.tag--workshop { color: var(--ws-ink); font-weight: 700; }
+
+.ws-spot-desc { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.ws-spot-left { margin: 10px 2px 0; font-size: var(--t-sec); color: var(--ws-ink); font-weight: 500; text-align: center; }
+
+/* סדנה בלוח: שורה אחת, וחלונית מידע שנפתחת במקום כלפי מטה */
+.ws-card {
+  margin: 0 0 16px; border-radius: 10px; overflow: hidden;
+  background: var(--ws-bg); border-inline-start: 6px solid var(--ws-line); border-bottom: 4px solid #ead2c1;
+}
+.ws-strip {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px;
+  font: inherit; color: var(--ink); text-align: start; cursor: pointer; background: none; border: 0;
+}
+.ws-strip:focus-visible { outline: 2px solid var(--ws-ink); outline-offset: -4px; border-radius: 8px; }
+.ws-strip-tag { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--ws-line); color: #fff; font-size: var(--t-meta); font-weight: 700; }
+.ws-strip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ws-strip-title, .ws-strip-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-strip-title { font-weight: 700; }
+.ws-strip-when { font-size: var(--t-sec); color: var(--ws-ink); }
+.ws-strip-chev { flex: none; color: var(--ws-ink); transition: transform .3s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-strip-chev { transform: rotate(180deg); }
+/* גובה מ-0 לגובה התוכן בלי למדוד: grid-template-rows 0fr → 1fr */
+.ws-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-body { grid-template-rows: 1fr; }
+.ws-body-clip { min-height: 0; overflow: hidden; }
+.ws-body-in { padding: 0 14px 14px; opacity: 0; transform: translateY(-6px); transition: opacity .24s ease, transform .32s cubic-bezier(.2,.7,.2,1); }
+.ws-card.is-open .ws-body-in { opacity: 1; transform: none; }
+.ws-buy { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .ws-body, .ws-body-in, .ws-strip-chev { transition: none; }
+}
+
+.shop-group + .shop-group { margin-top: 16px; }
+.shop-group-title { margin: 0 4px 8px; font-size: var(--t-sec); font-weight: 700; color: var(--muted); }
+.shop-group--ws .shop-group-title { color: var(--ws-ink); }
+.shop--ws { background: var(--ws-bg); border-inline-start: 4px solid var(--ws-line); border-bottom-color: #ead2c1; }
+
+/* רכישת כרטיס לסדנה: בחירת יום אחד או שני הימים */
+.ws-pick { background: var(--ws-bg); border-radius: 10px; border-inline-start: 4px solid var(--cork); padding: 18px 16px; margin: 0 0 16px; }
+.ws-pick-title { margin: 0 0 6px; font-size: 1.25rem; }
+.ws-pick-set { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
+.ws-pick-set legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.ws-pick-set ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ws-opt {
+  display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px; cursor: pointer;
+  background: var(--surface); border: 2px solid transparent; border-radius: 10px; box-shadow: inset 0 -3px 0 #ead2c1;
+}
+.ws-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cork); }
+.ws-opt.is-on { border-color: var(--cork); }
+.ws-opt.is-off { opacity: .55; cursor: default; }
+.ws-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ws-opt-name, .ws-opt-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-opt-name { font-weight: 700; }
+.ws-opt-detail { font-size: var(--t-sec); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ws-opt-price { flex: none; min-width: 4.5em; text-align: end; font-weight: 700; white-space: nowrap; }
+.ws-pick-note { margin: -4px 0 8px; }
+.ws-sum { margin: 0 0 12px; }
+.ws-sum .ws-days { background: var(--bg, #f7efe6); }
+.ws-pick .btn { margin-top: 16px; }
+.nowrap { white-space: nowrap; }
+
+/* פרטי סדנה: טבלת ימים ותיבות מחיר, משותפים לבאנר, לחלון הרכישה ולסיכום */
+.ws-days { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 8px; }
+.ws-days > li { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; white-space: nowrap; }
+.ws-days > li + li { border-top: 1px solid #ead2c1; }
+.ws-days-date { flex: 1; min-width: 0; color: var(--muted); }
+.ws-days-date strong { color: var(--ink); font-weight: 700; margin-inline-end: 4px; }
+.ws-days-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-days-full { font-size: var(--t-meta); font-weight: 700; color: var(--ws-ink); }
+.ws-days-note { margin: 6px 2px 0; font-size: var(--t-sec); color: var(--muted); }
+.ws-prices { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 8px; margin: 12px 0 0; }
+.ws-prices > div { background: var(--surface); border-radius: 8px; padding: 8px 12px; text-align: center; }
+.ws-prices dt { font-size: var(--t-meta); color: var(--muted); }
+.ws-prices dd { margin: 2px 0 0; font-size: 1.125rem; font-weight: 700; white-space: nowrap; }
+
+/* מעבר בין שבועות בהחלקה: שני העמודים באותו תא, העליון זז והתחתון נחשף */
+.week-stage { display: grid; touch-action: pan-y; overflow-x: clip; }
+.week-page { grid-area: 1 / 1; min-width: 0; }
+.week-page--top { position: relative; z-index: 1; background: var(--bg); }
+.week-stage.is-moving { user-select: none; -webkit-user-select: none; }
+.week-stage.is-moving .week-page--top { box-shadow: 0 0 24px rgba(43, 42, 38, .12); border-radius: 10px; }
+.week-page--top.is-anim { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.week-page--under { transform: scale(calc(.96 + .04 * var(--p, 0))); opacity: calc(.55 + .45 * var(--p, 0)); transform-origin: 50% 0; }
+.week-stage:has(.week-page--top.is-anim) .week-page--under { transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s ease; }
+@media (prefers-reduced-motion: reduce) { .week-page--top.is-anim, .week-page--under { transition: none !important; } }
+
+/* נקודות השבועות: הסמן הירוק זז ברצף עם ההחלקה */
+.week-dots { position: relative; display: flex; gap: 6px; padding-inline: 6px; }
+.week-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--floor); }
+.week-pill {
+  position: absolute; top: 0; inset-inline-start: calc(var(--pos, 0) * 12px); width: 18px; height: 6px;
+  border-radius: 3px; background: var(--strap);
+}
+/* בהנפשה (שחרור, חזרה או לחיצה על הבא/הקודם): אותו תזמון כמו העמוד */
+.week-nav.is-anim .week-range-txt { transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s cubic-bezier(.2, .7, .2, 1); }
+.week-nav.is-anim .week-pill { transition: inset-inline-start .3s cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .week-nav.is-anim .week-range-txt, .week-nav.is-anim .week-pill { transition: none; } }

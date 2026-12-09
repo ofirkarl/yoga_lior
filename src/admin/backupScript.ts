@@ -19,7 +19,7 @@ function backup() {
     muteHttpExceptions: true,
   });
   if (res.getResponseCode() !== 200) {
-    throw new Error('הגיבוי נכשל (' + res.getResponseCode() + '). אם החלפת מפתח באפליקציה, צריך להדביק את הקוד החדש.');
+    throw new Error('הגיבוי נכשל (' + res.getResponseCode() + '). אם המפתח הוחלף באפליקציה, יש להדביק את הקוד החדש.');
   }
   const folder = getFolder_();
   const day = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd');

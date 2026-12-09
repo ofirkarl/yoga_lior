@@ -74,13 +74,17 @@ function Gate() {
     }
   }, [uid, loadProfile]);
 
+  // מסך הפתיחה (ב-index.html) נעלם כשיש מה להציג
+  const ready = session !== undefined && (!session || !!error || (!!profile && hasHealth !== null));
+  useEffect(() => { if (ready) (window as { hideSplash?: () => void }).hideSplash?.(); }, [ready]);
+
   if (session === undefined) return <Loading />;
   if (!session) return <Login />;
   if (error)
     return (
       <main id="main" className="page page--plain">
         <p className="notice notice--error" role="alert">{error}</p>
-        <button type="button" className="btn btn--primary btn--block" onClick={loadProfile}>ניסיון נוסף</button>
+        <button type="button" className="btn btn--primary btn--block" onClick={loadProfile}>לנסות שוב</button>
       </main>
     );
   if (!profile || hasHealth === null) return <Loading />;
@@ -147,9 +151,15 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
   return (
     <>
       <AppHeader />
-      {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={() => { sessionStorage.setItem("scroll-to", "shop"); setTab("card"); }} />}
+      {tab === "schedule" && <Schedule onChanged={bump} balance={chip} name={profile.full_name} onBuy={(target) => {
+        sessionStorage.setItem("scroll-to", "shop");
+        sessionStorage.removeItem("shop-workshop");
+        if (typeof target === "object") { sessionStorage.setItem("shop-mode", "workshop"); sessionStorage.setItem("shop-workshop", target.workshop); }
+        else if (target) sessionStorage.setItem("shop-mode", target); else sessionStorage.removeItem("shop-mode");
+        setTab("card");
+      }} />}
       {tab === "mine" && <MyClasses refreshKey={refreshKey} onChanged={bump} balance={chip} name={profile.full_name} switcher={switcher} />}
-      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} switcher={switcher} balance={chip} />}
+      {tab === "card" && <MyCard profile={profile} refreshKey={refreshKey} onProfileSaved={onProfileSaved} onChanged={bump} onUpdateHealth={onUpdateHealth} switcher={switcher} balance={chip} onLeaveBuy={() => setTab("schedule")} />}
       <FirstSetup />
       <nav className="tabbar" aria-label="ניווט ראשי">
         <ul>
@@ -178,7 +188,7 @@ function Main({ profile, onProfileSaved, onUpdateHealth }: { profile: Profile; o
 
 const ADMIN_TABS: { id: AdminTab; label: string; Icon: () => ReactElement }[] = [
   { id: "room", label: "חדר בקרה", Icon: GaugeIcon },
-  { id: "members", label: "מתאמנים", Icon: PeopleIcon },
+  { id: "members", label: "לקוחות", Icon: PeopleIcon },
   { id: "classes", label: "שיעורים", Icon: CalendarIcon },
   { id: "shop", label: "חנות", Icon: TicketIcon },
 ];

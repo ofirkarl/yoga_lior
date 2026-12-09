@@ -46,6 +46,10 @@ export interface Entitlement {
   valid_from: string;
   valid_until: string;
   status: "active" | "used_up" | "expired" | "cancelled";
+  created_at?: string;
+  product_id?: string | null;
+  /** כרטיס לסדנה מסוימת (לא כרטיסייה רגילה) */
+  session_id?: string | null;
 }
 
 export interface ShopProduct {
@@ -61,7 +65,26 @@ export interface ShopProduct {
   description?: string | null;
   session_id?: string | null;
   session_starts_at?: string | null;
+  /** כרטיס לסדנה שבאחד מימיה כבר אין מקום */
+  sold_out?: boolean;
+  /** הסדנה שהכרטיס שייך אליה */
+  workshop_id?: string | null;
 }
+
+/** סדנה פתוחה לרכישה, לבאנר בראש לוח השיעורים */
+export interface OpenWorkshop {
+  id: string;
+  title: string;
+  description: string | null;
+  price_day: number;
+  price_both: number | null;
+  days: { session_id: string; starts_at: string; duration_min: number; places_left: number }[];
+  /** בכמה מימי הסדנה התלמיד רשום */
+  mine: number;
+}
+
+/** לאן מגיעים לרכישה: מסלול (סטודיו/זום) או כרטיסים של סדנה מסוימת */
+export type BuyTarget = AttendMode | { workshop: string };
 
 export interface Order {
   id: string;
@@ -100,7 +123,31 @@ export interface MyBooking {
     duration_min: number;
     cancel_deadline: string;
     status: "scheduled" | "cancelled";
+    kind?: "regular" | "workshop" | "private";
   };
+}
+
+/** מה יקרה בביטול השתתפות בסדנה */
+export interface WorkshopCancelQuote {
+  refund_due: boolean;
+  paid: number | null;
+  refund: number | null;
+  ticket_days: number;
+}
+
+/** החזר שליאור צריכה לבצע אחרי ביטול השתתפות בסדנה */
+export interface PendingRefund {
+  booking_id: string;
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+  title: string;
+  starts_at: string;
+  cancelled_at: string;
+  paid: number | null;
+  refund: number | null;
+  ticket: string | null;
+  ticket_days: number;
 }
 
 /** תשובות הצהרת הבריאות, לפי הטופס של ליאור */
@@ -154,6 +201,34 @@ export interface ShelfProduct extends Product {
   description: string | null;
   /** כרטיס לסדנה: השיעור שהכרטיס פותח */
   session_id: string | null;
+  /** כרטיס של סדנה שנבנתה בעורך הסדנאות (נערך שם, לא בחנות) */
+  workshop_id?: string | null;
+}
+
+/** סדנה של יום אחד או יומיים, כפי שליאור עורכת אותה */
+export interface Workshop {
+  /** ריק בסדנה ישנה שעוד לא הוסבה (legacy) */
+  id: string | null;
+  title: string;
+  description: string | null;
+  capacity: number;
+  price_day: number | null;
+  price_both: number | null;
+  /** מפגש מסוג סדנה שנוצר לפני מערכת הסדנאות: אין לו עדיין כרטיס בחנות */
+  legacy?: boolean;
+  /** מתי נשלחה הודעה לכל התלמידים על הסדנה */
+  announced_at?: string | null;
+  days: { id: string; starts_at: string; duration_min: number; status: "scheduled" | "cancelled"; booked: number }[];
+  sold: number;
+}
+
+export interface WorkshopInput {
+  title: string;
+  description: string;
+  capacity: number;
+  price_day: number;
+  price_both: number | null;
+  days: { id: string | null; starts_at: string; duration_min: number }[];
 }
 
 export interface ProductInput {
@@ -241,6 +316,8 @@ export interface Member extends Profile {
   created_at: string;
   /** בארכיון: לא חסום, רק מוסתר מהרשימה הראשית */
   archived_at: string | null;
+  /** נמחק: בארכיון, החשבון נעול, ואפשר לשחזר */
+  deleted_at?: string | null;
   entitlements: Entitlement[];
 }
 
@@ -249,6 +326,7 @@ export interface AdminSession {
   title: string;
   kind?: "regular" | "workshop" | "private";
   template_id?: string | null;
+  workshop_id?: string | null;
   zoom_enabled?: boolean;
   starts_at: string;
   duration_min: number;

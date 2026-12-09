@@ -60,7 +60,7 @@ export function PasswordInput(props: {
 }
 
 /* ---------- חלון תחתון נגיש (dialog מקורי: מלכודת פוקוס ו-Esc מובנים) ---------- */
-export function Sheet(props: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet(props: { open: boolean; onClose: () => void; title: string; titleNote?: string | null; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const returnFocus = useRef<Element | null>(null);
@@ -70,8 +70,13 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
     const d = ref.current;
     if (!d) return;
     if (props.open && !d.open) {
-      returnFocus.current = document.activeElement;
-      d.showModal();
+      // חלון שנפתח בזמן מסך הפתיחה מחכה שהמסך ייעלם (חלון פתוח מצויר תמיד מעל הכול)
+      const show = () => { if (!d.open) { returnFocus.current = document.activeElement; d.showModal(); } };
+      if (document.getElementById("splash")) {
+        window.addEventListener("splashdone", show, { once: true });
+        return () => window.removeEventListener("splashdone", show);
+      }
+      show();
     } else if (!props.open && d.open) {
       d.close();
     }
@@ -98,7 +103,7 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
     >
       <div className="sheet-body">
         <div className="sheet-head">
-          <h2 id={titleId}>{props.title}</h2>
+          <h2 id={titleId}>{props.title}{props.titleNote && <span className="sheet-title-note"> {props.titleNote}</span>}</h2>
           <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
@@ -131,7 +136,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Loading({ label = "טוען…" }: { label?: string }) {
+export function Loading({ label = "בטעינה…" }: { label?: string }) {
   return (
     <div className="loading" role="status" aria-live="polite">
       {label}
@@ -169,7 +174,7 @@ export const PeopleIcon = () =>
   icon(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.4.2 4.2 1.7 4.8 4.3" /></>);
 
 /* ---------- שאלת אישור נגישה (במקום confirm/prompt של הדפדפן) ---------- */
-type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string };
+type AskOptions = { title: string; message?: string; confirm: string; danger?: boolean; input?: string; /** שדה רשות: אפשר לאשר כשהוא ריק (מחזיר "") */ optional?: boolean; /** הודעה בלבד: כפתור אחד, בלי "חזרה" */ info?: boolean };
 type AskFn = (o: AskOptions) => Promise<string | null>;
 const AskCtx = createContext<AskFn>(async () => null);
 export const useAsk = () => useContext(AskCtx);
@@ -193,10 +198,10 @@ export function AskProvider({ children }: { children: ReactNode }) {
         )}
         <div className="btn-row">
           <button type="button" className={`btn ${req?.danger ? "btn--danger" : "btn--primary"}`}
-                  disabled={!!req?.input && value.trim().length < 2} onClick={() => close(req?.input ? value.trim() : "yes")}>
+                  disabled={!!req?.input && !req.optional && value.trim().length < 2} onClick={() => close(req?.input ? value.trim() : "yes")}>
             {req?.confirm}
           </button>
-          <button type="button" className="btn btn--ghost" onClick={() => close(null)}>חזרה</button>
+          {!req?.info && <button type="button" className="btn btn--ghost" onClick={() => close(null)}>חזרה</button>}
         </div>
       </Sheet>
     </AskCtx.Provider>
@@ -262,9 +267,6 @@ export function SubPage(props: { open: boolean; title: string; onClose: () => vo
           <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <h1 ref={headRef} tabIndex={-1}>{props.title}</h1>
-        <button type="button" className="close-btn" onClick={props.onClose} aria-label="סגירה" title="סגירה">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        </button>
       </div>
       {props.children}
     </div>

@@ -235,8 +235,8 @@ select t.ok((select entries_left from entitlements where title = 'זום 4') = 4
 select t.ok((select entries_left from entitlements e join profiles p on p.id = e.user_id
              where p.full_name = 'מיכל') = 5, 'ביטול שיעור מחזיר ניקוב לסטודיו');
 select t.ok((select count(*) from audit_log where action = 'cancel_session') = 1, 'הביטול נרשם ביומן');
-select t.fails('select admin_adjust_entitlement((select id from entitlements limit 1), 2)', 'reason_required',
-               'תיקון ידני מחייב סיבה');
+select t.ok((select id from admin_adjust_entitlement((select id from entitlements order by created_at limit 1), 0)) is not null,
+            'תיקון ידני עובר גם בלי סיבה');
 reset role;
 
 set role authenticated;
@@ -247,8 +247,8 @@ reset role;
 -- ===== יצירת שיעורים מהמערכת השבועית =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.ok(admin_generate_sessions(current_date, current_date + 13) = 12, 'שבועיים של מערכת = 12 שיעורים');
-select t.ok(admin_generate_sessions(current_date, current_date + 13) = 0, 'הרצה חוזרת לא יוצרת כפילויות');
+select t.ok(admin_generate_sessions(current_date + 1, current_date + 14) = 12, 'שבועיים של מערכת = 12 שיעורים (מחר והלאה, כדי ששיעור שכבר עבר היום לא ישנה את הספירה)');
+select t.ok(admin_generate_sessions(current_date + 1, current_date + 14) = 0, 'הרצה חוזרת לא יוצרת כפילויות');
 select t.ok((select bool_and(to_char(cancel_deadline at time zone 'Asia/Jerusalem', 'HH24:MI') = '20:00')
              from class_sessions where title = 'מתחילים'), 'שיעור מתחילים (בוקר) נסגר לביטול ב-20:00 בערב שלפני');
 reset role;
@@ -528,6 +528,15 @@ reset role;
 -- רכישה מהאפליקציה
 -- ---------------------------------------------------------------------
 delete from net.requests;
+-- כרטיסייה אחת בכל פעם: לנועה יש כרטיסייה רצה בסטודיו
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000c1');
+select t.fails($q$select create_order((select id from products where name = 'ניסיון'))$q$, 'card_still_active', 'אי אפשר לקנות כרטיסייה כשיש כרטיסייה רצה');
+select t.fails($q$select running_card_until(auth.uid(), 'studio')$q$, 'permission denied', 'הבדיקה הפנימית לא חשופה למתאמנים');
+reset role;
+-- נשארה כניסה אחרונה: מותר לחדש
+update entitlements set entries_left = 1
+where user_id = '00000000-0000-0000-0000-0000000000c1' and status = 'active' and mode = 'studio' and session_id is null;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
 select t.ok((select available from shop_products() where name = 'ניסיון'), 'שיעור ניסיון זמין למי שעוד לא ניצל');
@@ -561,6 +570,7 @@ select t.as_user('00000000-0000-0000-0000-0000000000c1');
 select t.ok(not (select available from shop_products() where name = 'ניסיון'), 'אחרי הניצול, שיעור ניסיון כבר לא זמין');
 select t.fails($q$select create_order((select id from products where name = 'ניסיון'))$q$, 'once_per_user', 'אי אפשר להזמין ניסיון פעמיים');
 select (create_order((select id from products where name = 'זום 4'))).id as o2 \gset
+select t.ok(:'o2' is not null, 'כרטיסייה רצה בסטודיו לא חוסמת כרטיסיית זום');
 select cancel_order(:'o2');
 select t.ok((select status from orders where id = :'o2') = 'cancelled', 'מתאמן מבטל הזמנה שלו');
 select t.fails(format('select cancel_order(%L)', :'o2'), 'order_not_pending', 'אי אפשר לבטל פעמיים');
@@ -572,8 +582,9 @@ update settings set auto_cancel = true;
 select auto_cancel_sessions(); -- שיעורי הבדיקות הקודמות שמועדם עבר
 delete from net.requests where body->>'event' like 'class_%';
 insert into class_sessions (title, starts_at, duration_min, min_participants, max_participants, zoom_enabled, cancel_deadline)
-values ('אוטומטי', now() + interval '5 hours', 75, 3, 8, false, now()),
-       ('להשאיר', now() + interval '5 hours', 75, 3, 8, false, now()),
+-- שיעור ערב בעוד יומיים: מועד הביטול שלו בטוח בעתיד, בכל שעה שמריצים את הבדיקה
+values ('אוטומטי', ((current_date + 2) + time '18:30') at time zone 'Asia/Jerusalem', 75, 3, 8, false, now()),
+       ('להשאיר', ((current_date + 2) + time '18:30') at time zone 'Asia/Jerusalem', 75, 3, 8, false, now()),
        ('עתידי',  now() + interval '6 days',  75, 3, 8, false, now());
 select t.ok((select count(*) from class_sessions where title in ('אוטומטי', 'להשאיר') and cancel_deadline > now()) = 2, 'מועד הביטול של שיעור חדש עוד לא הגיע');
 
@@ -619,6 +630,10 @@ select t.fails($q$select admin_set_archived('00000000-0000-0000-0000-0000000000e
 update profiles set archived_at = now() where id = auth.uid();
 select t.ok((select archived_at is null from profiles where id = auth.uid()), 'מתאמן לא משנה בעצמו את מצב הארכיון');
 select t.fails($q$select admin_prepare_delete_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא מוחק אחרים');
+select t.fails($q$select admin_delete_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא מעביר אחרים למחוקים');
+select t.fails($q$select admin_restore_member('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמן לא משחזר');
+update profiles set deleted_at = now() where id = auth.uid();
+select t.ok((select deleted_at is null from profiles where id = auth.uid()), 'מתאמן לא מסמן את עצמו כנמחק');
 
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_archived('00000000-0000-0000-0000-0000000000e1', true);
@@ -636,6 +651,19 @@ select id, '00000000-0000-0000-0000-0000000000c1', 'studio', 'booked' from class
 
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.fails($q$select admin_delete_member('00000000-0000-0000-0000-00000000000a')$q$, 'cannot_delete_self', 'מחיקה לארכיון: לא את עצמך');
+select admin_delete_member('00000000-0000-0000-0000-0000000000e1');
+select t.ok((select deleted_at is not null and archived_at is not null and status = 'blocked'
+             from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מחיקה: הלקוח עובר לארכיון וננעל');
+select t.ok((select count(*) from bookings b join class_sessions s on s.id = b.session_id
+             where s.title = 'מחיקה' and b.user_id = '00000000-0000-0000-0000-0000000000e1' and b.status = 'booked') = 0,
+            'מחיקה: ההרשמות העתידיות בוטלו');
+select t.ok((select full_name = 'אייל' from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'מחיקה: הפרטים נשמרים לשחזור');
+select admin_restore_member('00000000-0000-0000-0000-0000000000e1');
+select t.ok((select deleted_at is null and archived_at is null and status = 'active'
+             from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 'שחזור: הלקוח חוזר לרשימה ופעיל');
+select t.fails($q$select admin_restore_member('00000000-0000-0000-0000-0000000000e1')$q$, 'member_not_found', 'שחזור רק למי שנמחק');
+select admin_delete_member('00000000-0000-0000-0000-0000000000e1');
 select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000e1') = 'delete', 'מתאמן בלי תשלומים נמחק לגמרי');
 select t.ok(admin_prepare_delete_member('00000000-0000-0000-0000-0000000000c1') = 'anonymized', 'מתאמן עם תשלומים: הפרטים נמחקים והכספים נשמרים');
 reset role;
@@ -719,11 +747,18 @@ set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', 'בדיקה'), 'admin_only', 'מתאמנת לא מאפסת כרטיסייה');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.fails(format('select admin_reset_entitlement(%L, %L)', :'rent', ''), 'reason_required', 'איפוס דורש סיבה');
+select admin_adjust_entitlement(:'rent', 0, null, '  ');
 select admin_reset_entitlement(:'rent', 'כרטיסיית בדיקה');
 reset role;
 select t.ok((select status = 'cancelled' and entries_left = 0 from entitlements where id = :'rent'), 'הכרטיסייה אופסה ובוטלה');
 select t.ok((select details->>'reason' = 'כרטיסיית בדיקה' from audit_log where action = 'reset_entitlement' order by created_at desc limit 1), 'האיפוס והסיבה נרשמו ביומן');
+select t.ok((select details->'reason' = 'null'::jsonb from audit_log where action = 'adjust_entitlement' and target_id = :'rent' order by created_at desc limit 1), 'סיבה ריקה נשמרת כריקה');
+select id as rent2 from entitlements where status = 'active' and entries_left > 0 order by created_at limit 1 \gset
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_reset_entitlement(:'rent2', null);
+reset role;
+select t.ok((select status = 'cancelled' from entitlements where id = :'rent2'), 'איפוס עובר גם בלי סיבה');
 
 -- ===== מדף ושיעורים: עריכה, סדנה עם כרטיס =====
 set role authenticated;
@@ -810,7 +845,121 @@ select t.ok((select status = 'booked' from bookings where id = '00000000-0000-00
 select t.ok((select count(*) from net.requests where body->>'event' = 'waitlist_auto_booked'
   and body->>'booking_id' = '00000000-0000-0000-0000-0000000005b1') = 1, 'ונשלחה לה התראה שהיא בפנים');
 
--- ===== תיקוני אבטחה (0022) =====
+-- ===== סדנה של יומיים: 8 לכל יום, שלושה כרטיסים, הרשמה אוטומטית בקנייה =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנת סוף שבוע', 'description', 'יומיים של תרגול',
+  'capacity', 1, 'price_day', 300, 'price_both', 550, 'days', jsonb_build_array(
+    jsonb_build_object('starts_at', (now() + interval '12 days')::text, 'duration_min', 180),
+    jsonb_build_object('starts_at', (now() + interval '13 days')::text, 'duration_min', 180)))) as wk \gset
+reset role;
+select t.ok((select count(*) = 2 from class_sessions where workshop_id = :'wk' and kind = 'workshop' and max_participants = 1), 'נוצרו שני ימי סדנה');
+select t.ok((select count(*) = 3 from products where workshop_id = :'wk' and active), 'נוצרו שלושה כרטיסים');
+select id as wboth from products where workshop_id = :'wk' and session_id is null \gset
+select p.id as wday2 from products p join class_sessions s on s.id = p.session_id
+  where p.workshop_id = :'wk' order by s.starts_at desc limit 1 \gset
+set role authenticated;
+select t.fails($q$select admin_save_product('$q$ || :'wboth' || $q$', '{"name":"שינוי","kind":"punch","price_ils":1,"validity_days":1}')$q$,
+  'product_unavailable', 'כרטיס של סדנה לא נערך מהחנות');
+select admin_record_payment('00000000-0000-0000-0000-0000000000d1', :'wboth', 'cash', 550);
+reset role;
+select t.ok((select count(*) = 2 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' and b.status = 'booked'), 'כרטיס לשני הימים רושם לשניהם');
+select t.ok((select entries_left = 0 from entitlements where product_id = :'wboth'), 'שתי הכניסות נוצלו');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.ok((select sold_out from shop_products() where id = :'wday2'), 'כרטיס ליום מלא מסומן שאזל');
+select t.fails($q$select create_order('$q$ || :'wday2' || $q$')$q$, 'workshop_full', 'אי אפשר להזמין כרטיס ליום מלא');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails($q$select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = '$q$ || :'wk' || $q$' limit 1))$q$, 'workshop_cancel_via_lior', 'ביטול סדנה נעשה בפעולה הייעודית, עם הצגת תנאי ההחזר');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+reset role;
+
+-- ===== ביטול השתתפות בסדנה: התלמיד מבטל בעצמו =====
+select b.id as wb1 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at limit 1 \gset
+select b.id as wb2 from bookings b join class_sessions s on s.id = b.session_id
+  where s.workshop_id = :'wk' and b.user_id = '00000000-0000-0000-0000-0000000000d1' order by s.starts_at desc limit 1 \gset
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.fails($q$select cancel_workshop_booking('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'אי אפשר לבטל בשם מישהו אחר');
+select t.fails($q$select * from workshop_cancel_quote('$q$ || :'wb1' || $q$')$q$, 'not_allowed', 'ואי אפשר לראות את התנאים של מישהו אחר');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select refund_due and paid = 550 and refund = 261 and ticket_days = 2 from workshop_cancel_quote(:'wb1')),
+            'יותר מ-7 ימים לפני: מוצג שמגיע החזר, וכמה (חצי מכרטיס יומיים, בניכוי 5%)');
+select t.ok(cancel_workshop_booking(:'wb1'), 'הביטול מיידי, ומחזיר שמגיע החזר');
+select t.fails($q$select admin_mark_refunded('$q$ || :'wb1' || $q$')$q$, 'admin', 'רק ליאור מסמנת שההחזר בוצע');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 1 and min(refund) = 261 from admin_pending_refunds()), 'ההחזר מופיע אצל ליאור לביצוע');
+select admin_mark_refunded(:'wb1');
+select t.ok((select count(*) = 0 from admin_pending_refunds()), 'אחרי הסימון ההחזר יורד מהרשימה');
+reset role;
+select t.ok((select status = 'cancelled' and cancel_refund and refund_done_at is not null from bookings where id = :'wb1'), 'הביטול וההחזר נרשמו');
+select t.ok((select entries_left = 0 from entitlements where product_id = :'wboth'), 'הכניסה לא חוזרת לכרטיס הסדנה');
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_cancelled'), 'ליאור מקבלת התראה על הביטול');
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_refunded'), 'והתלמיד מקבל הודעה שההחזר בוצע');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+-- הורדת היום השני: יש בו נרשמת, ולכן לא נמחק
+select t.fails($q$select admin_save_workshop('$q$ || :'wk' || $q$', jsonb_build_object('title', 'סדנת סוף שבוע', 'capacity', 1,
+  'price_day', 300, 'days', jsonb_build_array(jsonb_build_object('id', (select id from class_sessions where workshop_id = '$q$ || :'wk' || $q$' order by starts_at limit 1),
+  'starts_at', (now() + interval '12 days')::text, 'duration_min', 180))))$q$, 'session_in_use', 'יום עם נרשמים לא נמחק');
+select t.fails($q$select admin_delete_workshop('$q$ || :'wk' || $q$')$q$, 'session_in_use', 'סדנה שנמכרה לא נמחקת');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנה קצרה', 'capacity', 8, 'price_day', 200,
+  'days', jsonb_build_array(jsonb_build_object('starts_at', (now() + interval '20 days')::text, 'duration_min', 120)))) as wk2 \gset
+select t.ok((select jsonb_array_length(admin_get_workshop((select id from class_sessions where workshop_id = :'wk2'))->'days') = 1), 'עורך הסדנה מחזיר את הימים');
+select admin_delete_workshop(:'wk2');
+reset role;
+select t.ok(not exists (select 1 from workshops where id = :'wk2'), 'סדנה שלא נמכרה נמחקת');
+
+-- ביטול בתוך 7 הימים שלפני הסדנה: מבוטל מיד, ללא החזר
+update class_sessions set starts_at = starts_at - interval '10 days' where workshop_id = :'wk';
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select not refund_due from workshop_cancel_quote(:'wb2')), 'פחות משבוע לפני: מוצג שאין החזר');
+select t.ok(not cancel_workshop_booking(:'wb2'), 'הביטול מתבצע בכל זאת, ללא החזר');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from admin_pending_refunds()), 'ביטול ללא החזר לא נכנס לרשימת ההחזרים');
+reset role;
+select t.ok((select status = 'cancelled' and not cancel_refund from bookings where id = :'wb2'), 'ביטול ללא החזר נרשם');
+
+-- ===== סדנה ישנה (מפגש מסוג סדנה בלי רשומת סדנה) =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_save_session(null, jsonb_build_object('title', 'סדנה ישנה', 'kind', 'workshop',
+  'starts_at', (now() + interval '15 days')::text, 'duration_min', 150, 'min_participants', 3, 'max_participants', 8,
+  'zoom_enabled', false))).id as legacy \gset
+reset role;
+update class_sessions set workshop_id = null where id = :'legacy';
+select t.ok(session_needs_ticket(:'legacy'), 'סדנה ישנה דורשת כרטיס ייעודי (לא כרטיסייה רגילה)');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select (w->>'legacy')::boolean and w->>'id' is null and w->'days'->0->>'id' = :'legacy'
+             from admin_get_workshop(:'legacy') w), 'עורך הסדנאות פותח סדנה ישנה כטיוטה');
+select admin_save_workshop(null, jsonb_build_object('title', 'סדנה ישנה', 'capacity', 8, 'price_day', 250,
+  'days', jsonb_build_array(jsonb_build_object('id', :'legacy', 'starts_at', (now() + interval '15 days')::text, 'duration_min', 150)))) as wkl \gset
+reset role;
+select t.ok((select workshop_id = :'wkl' from class_sessions where id = :'legacy'), 'בשמירה הסדנה הישנה מצורפת לסדנה חדשה');
+select t.ok((select count(*) = 1 from products where workshop_id = :'wkl' and session_id = :'legacy' and price_ils = 250 and active),
+            'והכרטיס שלה מופיע בחנות');
+select t.ok((select count(*) = 1 from class_sessions where title = 'סדנה ישנה'), 'בלי ליצור מפגש כפול');
+
+-- ===== הדגשת סדנאות: באנר, חנות, הודעה =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok((select (days->0->>'places_left')::int = 8 and mine = 0 and price_day = 250 from open_workshops() where id = :'wkl'),
+            'הסדנה מופיעה בבאנר עם מקומות פנויים ומחיר');
+select t.ok((select count(*) = 1 from shop_products() where workshop_id = :'wkl'), 'בחנות הכרטיס משויך לסדנה');
+select t.fails($q$select admin_announce_workshop('$q$ || :'wkl' || $q$')$q$, 'admin', 'רק ליאור שולחת הודעה על סדנה');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok(admin_announce_workshop(:'wkl'), 'ההודעה על הסדנה נשלחת');
+select t.ok(not admin_announce_workshop(:'wkl'), 'ופעם אחת בלבד');
+reset role;
+select t.ok((select count(*) = 1 from net.requests where body->>'event' = 'workshop_published'), 'יצאה בקשת התראה אחת לכל התלמידים');
+
+-- ===== תיקוני אבטחה (0031) =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.fails($q$insert into health_declarations (user_id, answers, signature_name) values (auth.uid(), '{}', 'xx')$q$, 'permission denied', 'מתאמנת לא כותבת הצהרה ישירות לטבלה');

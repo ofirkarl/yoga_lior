@@ -3,8 +3,8 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import type {
   AdminSession, AttendMode, ImportedBalance, PaymentIssue, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
-  PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
-  ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput,
+  OpenWorkshop, PendingOrder, PendingRefund, WorkshopCancelQuote, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
+  ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput, Workshop, WorkshopInput,
 } from "./types";
 import { HEALTH_VERSION } from "./health";
 
@@ -167,6 +167,13 @@ export const api = {
     return row?.status ?? null;
   },
 
+  /** התשלום האחרון שהתקבל באפליקציה (מורנינג), לכרטיס "מצב המערכת" */
+  async lastOnlinePayment(): Promise<string | null> {
+    const row = must(await supabase.from("orders").select("paid_at").eq("status", "paid").not("provider_ref", "is", null)
+      .order("paid_at", { ascending: false }).limit(1).maybeSingle()) as { paid_at: string | null } | null;
+    return row?.paid_at ?? null;
+  },
+
   async getOnlinePayments(): Promise<OnlinePayments> {
     const r = must(await supabase.from("settings").select("online_payments, morning_doc_type").single()) as { online_payments: boolean; morning_doc_type: number };
     return { on: r.online_payments, docType: r.morning_doc_type === 400 ? 400 : 320 };
@@ -243,11 +250,31 @@ export const api = {
     must(await supabase.rpc("admin_confirm_order", { p_order: orderId, p_method: method }));
   },
 
+  async workshopCancelQuote(bookingId: string): Promise<WorkshopCancelQuote> {
+    const rows = must(await supabase.rpc("workshop_cancel_quote", { p_booking: bookingId })) as WorkshopCancelQuote[];
+    const q = rows[0];
+    return { ...q, paid: q.paid == null ? null : Number(q.paid), refund: q.refund == null ? null : Number(q.refund) };
+  },
+
+  /** מחזיר האם מגיע החזר */
+  async cancelWorkshopBooking(bookingId: string): Promise<boolean> {
+    return must(await supabase.rpc("cancel_workshop_booking", { p_booking: bookingId })) as boolean;
+  },
+
+  async getPendingRefunds(): Promise<PendingRefund[]> {
+    return (must(await supabase.rpc("admin_pending_refunds")) as PendingRefund[])
+      .map((r) => ({ ...r, paid: r.paid == null ? null : Number(r.paid), refund: r.refund == null ? null : Number(r.refund) }));
+  },
+
+  async markRefunded(bookingId: string): Promise<void> {
+    must(await supabase.rpc("admin_mark_refunded", { p_booking: bookingId }));
+  },
+
   async getMyEntitlements(): Promise<Entitlement[]> {
     return must(
       await supabase
         .from("entitlements")
-        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status")
+        .select("id, title, mode, entries_total, entries_left, valid_from, valid_until, status, created_at, product_id, session_id")
         .order("valid_until", { ascending: false }),
     ) as Entitlement[];
   },
@@ -256,7 +283,7 @@ export const api = {
     const rows = must(
       await supabase
         .from("bookings")
-        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status)")
+        .select("id, status, mode, offer_expires_at, offer_open, session:class_sessions!inner(id, title, starts_at, duration_min, cancel_deadline, status, kind)")
         .in("status", ["booked", "waitlist"])
         .gte("session.starts_at", new Date().toISOString()),
     ) as unknown as MyBooking[];
@@ -280,7 +307,7 @@ export const api = {
     return must(
       await supabase
         .from("profiles")
-        .select("id, full_name, phone, email, username, role, status, must_change_password, created_at, archived_at, entitlements(id, title, mode, entries_total, entries_left, valid_from, valid_until, status)")
+        .select("id, full_name, phone, email, username, role, status, must_change_password, created_at, archived_at, deleted_at, entitlements(id, title, mode, entries_total, entries_left, valid_from, valid_until, status)")
         .eq("role", "trainee")
         .order("full_name"),
     ) as Member[];
@@ -336,7 +363,7 @@ export const api = {
   async listShelf(): Promise<ShelfProduct[]> {
     const rows = must(
       await supabase.from("products")
-        .select("id, name, kind, mode, price_ils, entries, validity_days, active, once_per_user, sort_order, description, session_id")
+        .select("id, name, kind, mode, price_ils, entries, validity_days, active, once_per_user, sort_order, description, session_id, workshop_id")
         .eq("is_system", false).order("sort_order").order("price_ils"),
     ) as ShelfProduct[];
     return rows.map((p) => ({ ...p, price_ils: Number(p.price_ils) }));
@@ -367,6 +394,29 @@ export const api = {
   async saveSession(id: string | null, s: SessionInput): Promise<string> {
     const row = must(await supabase.rpc("admin_save_session", { p_id: id, p: s })) as { id: string };
     return row.id;
+  },
+
+  async getWorkshop(sessionId: string): Promise<Workshop | null> {
+    return must(await supabase.rpc("admin_get_workshop", { p_session: sessionId })) as Workshop | null;
+  },
+
+  /** מחזיר את מזהה הסדנה */
+  async saveWorkshop(id: string | null, w: WorkshopInput): Promise<string> {
+    return must(await supabase.rpc("admin_save_workshop", { p_id: id, p: w })) as string;
+  },
+
+  /** הודעה לכל התלמידים על סדנה חדשה; false אם כבר נשלחה */
+  async announceWorkshop(id: string): Promise<boolean> {
+    return must(await supabase.rpc("admin_announce_workshop", { p_id: id })) as boolean;
+  },
+
+  async getOpenWorkshops(): Promise<OpenWorkshop[]> {
+    return (must(await supabase.rpc("open_workshops")) as OpenWorkshop[])
+      .map((w) => ({ ...w, price_day: Number(w.price_day), price_both: w.price_both == null ? null : Number(w.price_both) }));
+  },
+
+  async deleteWorkshop(id: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_workshop", { p_id: id }));
   },
 
   async deleteSession(id: string): Promise<void> {
@@ -410,7 +460,7 @@ export const api = {
     return must(
       await supabase
         .from("class_sessions")
-        .select("id, title, kind, template_id, zoom_enabled, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
+        .select("id, title, kind, template_id, workshop_id, zoom_enabled, starts_at, duration_min, status, cancel_reason, min_participants, max_participants, cancel_deadline, bookings(id, status, mode, created_at, profile:profiles(id, full_name, phone))")
         .gte("starts_at", from.toISOString())
         .lt("starts_at", to.toISOString())
         .order("starts_at"),
@@ -450,6 +500,15 @@ export const api = {
 
   async generateSessions(from: string, to: string): Promise<number> {
     return must(await supabase.rpc("admin_generate_sessions", { p_from: from, p_to: to })) as number;
+  },
+
+  /** אימייל של לקוח, לשליחת קבלות ממורנינג. רק ליאור יכולה לשנות (טריגר protect_profile_fields). */
+  async setMemberEmail(userId: string, email: string | null): Promise<void> {
+    must(await supabase.from("profiles").update({ email }).eq("id", userId));
+  },
+
+  async setMemberEmailByUsername(username: string, email: string): Promise<void> {
+    must(await supabase.from("profiles").update({ email }).eq("username", username));
   },
 
   async createUsernameUser(p: { username: string; full_name: string; phone: string }): Promise<{ username: string; temp_password: string }> {
@@ -508,8 +567,17 @@ export const api = {
     return must(await supabase.rpc("admin_rotate_backup_token")) as string;
   },
 
-  /** מחיקת מתאמן. "deleted": נמחק לגמרי. "anonymized": יש לו תשלומים, אז רק הפרטים האישיים נמחקו. */
-  async deleteMember(userId: string): Promise<"deleted" | "anonymized"> {
+  /** מחיקה: הלקוח עובר לארכיון, החשבון ננעל, ואפשר לשחזר */
+  async deleteMember(userId: string): Promise<void> {
+    must(await supabase.rpc("admin_delete_member", { p_user: userId }));
+  },
+
+  async restoreMember(userId: string): Promise<void> {
+    must(await supabase.rpc("admin_restore_member", { p_user: userId }));
+  },
+
+  /** מחיקה לצמיתות, מתוך הארכיון. "deleted": נמחק לגמרי. "anonymized": יש לו תשלומים, אז רק הפרטים האישיים נמחקו. */
+  async purgeMember(userId: string): Promise<"deleted" | "anonymized"> {
     const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "delete", user_id: userId } });
     if (error) throw await functionError(error);
     return (data as { result: "deleted" | "anonymized" }).result;

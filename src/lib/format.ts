@@ -9,6 +9,22 @@ const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric",
 
 export const formatDay = (iso: string) => dayFmt.format(new Date(iso));
 export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
+const ddmmFmt = new Intl.DateTimeFormat("he-IL", { timeZone: TZ, day: "numeric", month: "numeric" });
+/** "שישי" (בלי "יום") */
+export const formatWeekday = (iso: string) => shortDayFmt.format(new Date(iso)).replace(/^יום\s+/, "");
+/** "18.12" */
+export const formatDdMm = (iso: string) => ddmmFmt.format(new Date(iso));
+/** "15:00–17:30": שעת התחלה ושעת סיום */
+// בבידוד משמאל לימין, כדי שבעברית יוצג "15:00–17:30" ולא הפוך
+export const formatTimeRange = (iso: string, durationMin: number) =>
+  `\u2066${formatTime(iso)}–${timeFmt.format(new Date(new Date(iso).getTime() + durationMin * 60000))}\u2069`;
+/** "שעתיים וחצי", "75 דק׳" */
+export function formatDuration(min: number): string {
+  if (min % 30 !== 0 || min < 60) return `${min} דק׳`;
+  const h = Math.floor(min / 60), half = min % 60 === 30;
+  const base = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
+  return half ? `${base} וחצי` : base;
+}
 export const formatDate = (isoOrDate: string) =>
   dateFmt.format(new Date(isoOrDate.length === 10 ? `${isoOrDate}T12:00:00` : isoOrDate));
 
@@ -46,7 +62,7 @@ export const formatMonth = (yyyyMm: string) => monthFmt.format(new Date(`${yyyyM
 /** "לפני 5 דקות", "אתמול" — לפיד הפעילות */
 export function timeAgo(iso: string): string {
   const diff = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (diff < 1) return "עכשיו";
+  if (diff < 1) return "כעת";
   if (diff < 60) return diff === 1 ? "לפני דקה" : `לפני ${diff} דקות`;
   const h = Math.round(diff / 60);
   if (h < 24) return h === 1 ? "לפני שעה" : h === 2 ? "לפני שעתיים" : `לפני ${h} שעות`;
@@ -70,4 +86,21 @@ export function greetingText(name?: string | null): string {
   const g = h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
   const first = (name ?? "").trim().split(/\s+/)[0];
   return first ? `${g}, ${first}` : g;
+}
+
+/** קישור לוואטסאפ ממספר ישראלי (050… או ‎+972…) */
+export function whatsappUrl(phone: string, text?: string): string {
+  const intl = phone.replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^0/, "972");
+  return `https://wa.me/${intl}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+/** גיל בשנים שלמות מתאריך לידה (YYYY-MM-DD), או null אם התאריך לא תקין */
+export function ageFrom(birth: string | null | undefined, now = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth ?? "");
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const today = dayKey(now.toISOString()).split("-").map(Number);
+  let age = today[0] - y;
+  if (today[1] < mo || (today[1] === mo && today[2] < d)) age--;
+  return age >= 0 && age < 120 ? age : null;
 }

@@ -38,7 +38,7 @@ export function Templates({ onChanged }: { onChanged: () => void }) {
     try {
       const r = await api.saveTemplate(editing.id, { ...editing.t, title: editing.t.title.trim() });
       const parts = [editing.id ? "השיעור הקבוע עודכן." : "השיעור הקבוע נוסף ונפתח בלוח לחודש הקרוב."];
-      if (r.kept > 0) parts.push(`${r.kept === 1 ? "במופע אחד יש" : `ב-${r.kept} מופעים יש`} כבר נרשמים, ולכן ${r.kept === 1 ? "הוא נשאר" : "הם נשארו"} בשעה הקודמת. אפשר להזיז ידנית.`);
+      if (r.kept > 0) parts.push(`${r.kept === 1 ? "במופע אחד יש" : `ב-${r.kept} מופעים יש`} כבר נרשמים, ולכן ${r.kept === 1 ? "הוא נותר" : "הם נותרו"} בשעה הקודמת. ניתן להזיז ידנית.`);
       toast(parts.join(" "));
       setEditing(null);
       await load();
@@ -56,7 +56,7 @@ export function Templates({ onChanged }: { onChanged: () => void }) {
       <Collapse id="cls-templates" title="שיעורים קבועים" meta={list ? `${active} בשבוע` : undefined}>
         <div className="card">
           {list === null ? null : list.length === 0 ? (
-            <p className="empty">עוד אין שיעורים קבועים.</p>
+            <p className="empty">טרם הוגדרו שיעורים קבועים.</p>
           ) : (
             <ul className="row-list">
               {list.map((x) => (
@@ -64,7 +64,7 @@ export function Templates({ onChanged }: { onChanged: () => void }) {
                   <span>
                     <strong>יום {DAYS[x.weekday]} {x.start_time}</strong> · {x.title}
                     <span className="row-sub" style={{ display: "block" }}>
-                      {x.active ? `${x.max_participants} מקומות · מינימום ${x.min_participants}${x.zoom_enabled ? " · גם בזום" : ""}` : "מושהה, לא נפתח בלוח"}
+                      {x.active ? `${x.max_participants} מקומות · מינימום ${x.min_participants}${x.zoom_enabled ? " · גם בזום" : ""}` : "מושהה, אינו נפתח בלוח"}
                     </span>
                   </span>
                   <button type="button" className="btn btn--ghost" onClick={() => setEditing({ id: x.id, t: { ...x } })}>
@@ -117,20 +117,20 @@ export function Templates({ onChanged }: { onChanged: () => void }) {
             </div>
             <label className="checkbox-line">
               <input type="checkbox" checked={t.zoom_enabled} onChange={(e) => set({ zoom_enabled: e.target.checked })} />
-              <span>אפשר להשתתף גם בזום</span>
+              <span>ניתן להשתתף גם בזום</span>
             </label>
             <label className="checkbox-line">
               <input type="checkbox" checked={t.active} onChange={(e) => set({ active: e.target.checked })} />
               <span>
-                נפתח בלוח כל שבוע
-                <span className="row-sub" style={{ display: "block" }}>כשמבטלים את הסימון, מופעים עתידיים בלי נרשמים יורדים מהלוח. מופעים עם נרשמים נשארים, ואפשר לבטל אותם ידנית.</span>
+                נפתח בלוח מדי שבוע
+                <span className="row-sub" style={{ display: "block" }}>ביטול הסימון יסיר מהלוח מופעים עתידיים ללא נרשמים. מופעים עם נרשמים יישארו, וניתן לבטל אותם ידנית.</span>
               </span>
             </label>
             {editing?.id && (
-              <p className="row-sub" style={{ margin: 0 }}>השינוי חל על כל המופעים העתידיים. מופע שיש בו כבר נרשמים לא זז לשעה אחרת.</p>
+              <p className="row-sub" style={{ margin: 0 }}>השינוי חל על כל המופעים העתידיים. מופע שכבר יש בו נרשמים לא יוזז לשעה אחרת.</p>
             )}
             <div className="btn-row">
-              <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "שומרים…" : "שמירה"}</button>
+              <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "בשמירה…" : "שמירה"}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setEditing(null)} disabled={busy}>חזרה</button>
             </div>
           </form>

@@ -14,12 +14,13 @@ export function SystemStatus() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [backup, push, phone, balances, pay] = await Promise.all([
+      const [backup, push, phone, balances, pay, lastPaid] = await Promise.all([
         api.backupStatus().catch(() => null),
         getPushState().catch(() => "unsupported" as const),
         api.getContactPhone().catch(() => null),
         api.listBalances().catch(() => null),
         api.getOnlinePayments().catch(() => null),
+        api.lastOnlinePayment().catch(() => null),
       ]);
       if (!alive) return;
       const claimed = balances?.filter((b) => b.claimed_by).length ?? 0;
@@ -27,40 +28,42 @@ export function SystemStatus() {
       setRows([
         {
           name: "גיבוי שבועי לדרייב",
-          detail: !backup?.last_at ? "עוד לא הוגדר. ההגדרה בכרטיס שמתחת."
-            : stale ? `הגיבוי האחרון היה ${timeAgo(backup.last_at)}. כדאי לבדוק את הסקריפט.`
+          detail: !backup?.last_at ? "טרם הוגדר. ההגדרה נמצאת בכרטיס שלמטה."
+            : stale ? `הגיבוי האחרון בוצע ${timeAgo(backup.last_at)}. מומלץ לבדוק את הסקריפט.`
             : `פועל. הגיבוי האחרון נשמר ${timeAgo(backup.last_at)}.`,
           mark: !backup?.last_at ? "todo" : stale ? "wait" : "done",
         },
         {
           name: "התראות במכשיר הזה",
-          detail: push === "on" ? "פועלות." : push === "needs-install" ? "באייפון צריך קודם להוסיף את האפליקציה למסך הבית."
-            : push === "denied" ? "חסומות בהגדרות הטלפון." : push === "unsupported" ? "הדפדפן הזה לא תומך בהתראות." : "כבויות. ההפעלה בכרטיס ההתראות למעלה.",
+          detail: push === "on" ? "פועלות." : push === "needs-install" ? "באייפון יש להוסיף תחילה את האפליקציה למסך הבית."
+            : push === "denied" ? "ההתראות חסומות בהגדרות הטלפון." : push === "unsupported" ? "דפדפן זה אינו תומך בהתראות." : "ההתראות כבויות. ניתן להפעיל אותן בכרטיס ההתראות שלמעלה.",
           mark: push === "on" ? "done" : "todo",
         },
         {
           name: "וואטסאפ לתיאום תשלומים",
-          detail: phone ? `מוגדר: ${phone}.` : "לא הוגדר מספר. מזינים אותו בלשונית שיעורים, תחת הגדרות.",
-          mark: phone ? "done" : "todo",
+          detail: phone ? `מוגדר: ${phone}.${pay?.on ? " משמש רק כשהתשלום באפליקציה כבוי." : ""}`
+            : pay?.on ? "אינו נדרש כל עוד התשלום באפליקציה פעיל."
+            : "טרם הוגדר מספר. ניתן להזין אותו בלשונית \"שיעורים\", תחת \"הגדרות\".",
+          mark: phone || pay?.on ? "done" : "todo",
         },
         {
           name: "יתרות מ-Arbox",
-          detail: balances === null ? "לא ניתן לקרוא כרגע."
-            : balances.length === 0 ? "עוד לא יובאו. הייבוא בלשונית מתאמנים."
+          detail: balances === null ? "לא ניתן לטעון את הנתונים כרגע."
+            : balances.length === 0 ? "טרם יובאו. הייבוא נמצא בלשונית \"לקוחות\", בתפריט שלוש הנקודות."
             : claimed === balances.length ? `כל ${balances.length} היתרות שויכו לחשבונות.`
-            : `${claimed} מתוך ${balances.length} יתרות שויכו. השאר ישויכו כשבעליהן ייכנסו לאפליקציה.`,
+            : `${claimed} מתוך ${balances.length} יתרות שויכו. היתר ישויכו כשבעליהן ייכנסו לאפליקציה.`,
           mark: balances && balances.length > 0 ? (claimed === balances.length ? "done" : "wait") : "todo",
         },
         {
           name: "תשלום באפליקציה (מורנינג)",
-          detail: pay === null ? "לא ניתן לקרוא כרגע."
-            : pay.on ? "פעיל. מתאמנים משלמים בדף של מורנינג, והכרטיסייה נפתחת לבד."
-            : "כבוי. הזמנות מתואמות בוואטסאפ ומאושרות ידנית. ההפעלה בלשונית שיעורים, תחת הגדרות.",
+          detail: pay === null ? "לא ניתן לטעון את הנתונים כרגע."
+            : pay.on ? `פעיל. התלמידים והתלמידות משלמים בכרטיס אשראי, והכרטיסייה נפתחת אוטומטית.${lastPaid ? ` התשלום האחרון התקבל ${timeAgo(lastPaid)}.` : ""}`
+            : "כבוי. הזמנות מתואמות בוואטסאפ ומאושרות ידנית. ניתן להפעיל בלשונית \"שיעורים\", תחת \"הגדרות\".",
           mark: pay?.on ? "done" : "todo",
         },
         {
           name: "אבטחה ופרטיות",
-          detail: "הנתונים נשמרים בשרתים באירופה (פרנקפורט). כל משתמש רואה רק את המידע שלו, והצהרות הבריאות גלויות רק למנהלת.",
+          detail: "הנתונים נשמרים בשרתים באירופה (פרנקפורט). כל משתמש רואה רק את המידע שלו, והצהרות הבריאות גלויות למנהלת בלבד.",
           mark: "done",
         },
       ]);

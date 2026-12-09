@@ -1,5 +1,5 @@
 // הכנה בכניסה: שמירת האפליקציה במסך הבית והפעלת התראות.
-// מוצג למתאמנת כל עוד אחד מהשניים חסר, עד שהיא בוחרת "אחר כך" (ואז שוב אחרי יום).
+// מוצג למתאמנת כל עוד אחד מהשניים חסר, עד שהיא בוחרת "מאוחר יותר" (ואז שוב אחרי יום).
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
@@ -62,7 +62,7 @@ export function FirstSetup() {
       setPush(s);
       if (s === "on") {
         await api.sendTestPush().catch(() => {});
-        toast("ההתראות הופעלו. נשלחה התראת בדיקה.");
+        toast("ההתראות הופעלו, ונשלחה התראת בדיקה.");
         if (installed) setOpen(false);
       }
     } catch (e) {
@@ -74,7 +74,7 @@ export function FirstSetup() {
 
   async function install() {
     const ok = await promptInstall();
-    if (ok) toast("האפליקציה נשמרה במסך הבית. מעכשיו פותחים אותה מהאייקון.");
+    if (ok) toast("האפליקציה נשמרה במסך הבית. מעתה פותחים אותה מהסמל.");
   }
 
   const installBody = installed ? (
@@ -84,33 +84,33 @@ export function FirstSetup() {
   ) : (
     <>
       <InstallSteps />
-      {isIos() && <p className="install-note">באייפון צריך להתחבר שוב מהאייקון החדש. אחרי זה ההתראות יעבדו.</p>}
+      {isIos() && <p className="install-note">באייפון יש להתחבר שוב מהסמל החדש, ולאחר מכן ההתראות יפעלו.</p>}
     </>
   );
 
   const pushBody = push === "on" ? (
     <p className="row-sub">ההתראות פועלות במכשיר הזה.</p>
   ) : push === "unsupported" ? (
-    <p className="row-sub">הדפדפן הזה לא תומך בהתראות.</p>
+    <p className="row-sub">דפדפן זה אינו תומך בהתראות.</p>
   ) : push === "needs-install" ? (
-    <p className="row-sub">באייפון אפשר להפעיל התראות רק מהאפליקציה שבמסך הבית. אחרי השמירה, פותחים מהאייקון והחלון הזה יחזור לשלב הזה.</p>
+    <p className="row-sub">באייפון ניתן להפעיל התראות רק מהאפליקציה שבמסך הבית. לאחר השמירה, יש לפתוח אותה מהסמל, וחלון זה יחזור לשלב הזה.</p>
   ) : push === "denied" ? (
-    <p className="row-sub">ההתראות חסומות בהגדרות הדפדפן. כדי להפעיל: הגדרות האתר ← התראות ← לאפשר, ואז לרענן.</p>
+    <p className="row-sub">ההתראות חסומות בהגדרות הדפדפן. כדי להפעיל אותן: הגדרות האתר ← התראות ← לאפשר, ולאחר מכן לרענן את הדף.</p>
   ) : (
     <button type="button" className={both ? "btn btn--secondary btn--block" : "btn btn--primary btn--block"} onClick={turnOnPush} disabled={busy}>
-      {busy ? "רגע…" : "הפעלת התראות"}
+      {busy ? "רק רגע…" : "הפעלת התראות"}
     </button>
   );
 
   // החלון תמיד קיים (סגור), כדי שפתיחה שלו לא תהיה גם הרכבה שלו
   return (
-    <Sheet open={open} onClose={later} title={both ? "שני דברים קטנים לפני שמתחילים" : "דבר אחרון לפני שמתחילים"}>
+    <Sheet open={open} onClose={later} title={both ? "שני צעדים קטנים לפני שמתחילים" : "צעד אחרון לפני שמתחילים"}>
       <p style={{ marginTop: 0 }}>
         {both
-          ? "כדי לא לפספס מקום שמתפנה, שינוי שעה או שיעור שבוטל, האפליקציה צריכה להיות במסך הבית ולשלוח לך התראות."
+          ? "כדי לא להחמיץ מקום שמתפנה, שינוי שעה או שיעור שבוטל, מומלץ לשמור את האפליקציה במסך הבית ולהפעיל התראות."
           : installed
-            ? "כדי לא לפספס מקום שמתפנה, שינוי שעה או שיעור שבוטל, כדאי להפעיל התראות לטלפון."
-            : "כדי שההתראות יגיעו בזמן ושהאפליקציה תהיה תמיד בהישג יד, כדאי לשמור אותה במסך הבית."}
+            ? "כדי לא להחמיץ מקום שמתפנה, שינוי שעה או שיעור שבוטל, מומלץ להפעיל התראות לטלפון."
+            : "כדי שההתראות יגיעו בזמן והאפליקציה תהיה תמיד בהישג יד, מומלץ לשמור אותה במסך הבית."}
       </p>
       {both ? (
         <ol className="setup-steps">
@@ -144,7 +144,7 @@ export function FirstSetup() {
         {installed && pushDone ? (
           <button type="button" className="btn btn--primary btn--block" onClick={() => setOpen(false)}>אפשר להתחיל</button>
         ) : (
-          <button type="button" className="btn btn--ghost btn--block" onClick={later}>אחר כך</button>
+          <button type="button" className="btn btn--ghost btn--block" onClick={later}>מאוחר יותר</button>
         )}
       </div>
     </Sheet>

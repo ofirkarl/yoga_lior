@@ -7,6 +7,11 @@ import { Field, NumberSelect, range, Sheet, STUDIO_MAX, useAsk, useToast } from 
 
 const DURATIONS = [45, 60, 75, 90, 120, 150, 180, 240];
 
+const KINDS: { value: Draft["kind"]; label: string; hint: string }[] = [
+  { value: "regular", label: "שיעור נוסף, מהכרטיסייה", hint: "שיעור רגיל במועד אחד. ההרשמה בכניסה מהכרטיסייה. אינו מתווסף למערכת הקבועה." },
+  { value: "workshop", label: "סדנה, בתשלום נפרד", hint: "ההרשמה בכרטיס לסדנה בלבד, הנרכש בחנות. הכרטיסייה הרגילה אינה תקפה לסדנה." },
+];
+
 interface Draft {
   title: string;
   kind: "regular" | "workshop";
@@ -19,9 +24,9 @@ interface Draft {
   zoomUrl: string;
 }
 
-function blank(): Draft {
+function blank(kind: Draft["kind"]): Draft {
   return {
-    title: "", kind: "workshop", date: dayKey(new Date(Date.now() + 7 * 86_400_000).toISOString()), time: "18:00",
+    title: "", kind, date: dayKey(new Date(Date.now() + 7 * 86_400_000).toISOString()), time: "18:00",
     duration: 120, min: 3, max: 8, zoom: false, zoomUrl: "",
   };
 }
@@ -34,12 +39,12 @@ function fromSession(s: AdminSession): Draft {
 }
 
 /** עריכת שיעור בודד, או יצירת שיעור חד-פעמי / סדנה */
-export function SessionEditor({ session, open, onClose, onSaved }: {
-  session: AdminSession | null; open: boolean; onClose: () => void; onSaved: () => void;
+export function SessionEditor({ session, open, onClose, onSaved, defaultKind = "workshop" }: {
+  session: AdminSession | null; open: boolean; onClose: () => void; onSaved: () => void; defaultKind?: Draft["kind"];
 }) {
   const toast = useToast();
   const ask = useAsk();
-  const [d, setD] = useState<Draft>(blank);
+  const [d, setD] = useState<Draft>(() => blank(defaultKind));
   const [busy, setBusy] = useState(false);
   // קישור הזום נטען בנפרד. עד שהוא מגיע לא שולחים אותו, כדי ששמירה מהירה לא תמחק קישור קיים.
   const [zoomLoaded, setZoomLoaded] = useState(true);
@@ -53,10 +58,10 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
         .then((u) => { setD((x) => ({ ...x, zoomUrl: u })); setZoomLoaded(true); })
         .catch(() => {});
     } else {
-      setD(blank());
+      setD(blank(defaultKind));
       setZoomLoaded(true);
     }
-  }, [open, session]);
+  }, [open, session, defaultKind]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const booked = session ? session.bookings.filter((b) => b.status === "booked" && b.mode === "studio").length : 0;
@@ -70,7 +75,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
     if (!valid) return;
     if (moved && anyBookings && !(await ask({
       title: "שינוי מועד לשיעור עם נרשמים",
-      message: "ההרשמות נשמרות במועד החדש. מי שהפעילו התראות יקבלו הודעה על השינוי. למי שלא, כדאי לעדכן בוואטסאפ.",
+      message: "ההרשמות יישמרו במועד החדש. מי שהפעילו התראות יקבלו הודעה על השינוי. לשאר הנרשמים מומלץ לשלוח עדכון בוואטסאפ.",
       confirm: "שמירת המועד החדש",
     }))) return;
     const input: SessionInput = {
@@ -82,7 +87,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
     setBusy(true);
     try {
       await api.saveSession(session?.id ?? null, input);
-      toast(session ? "השיעור עודכן." : d.kind === "workshop" ? "הסדנה נוספה ללוח. כדי למכור כרטיסים, מוסיפים לה מוצר בחנות." : "השיעור נוסף ללוח.");
+      toast(session ? "השיעור עודכן." : d.kind === "workshop" ? "הסדנה נוספה ללוח. כדי למכור כרטיסים, יש להוסיף עבורה מוצר בחנות." : "השיעור נוסף ללוח.");
       onSaved();
       onClose();
     } catch (err) {
@@ -94,7 +99,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
 
   async function remove() {
     if (!session) return;
-    if (!(await ask({ title: `מחיקת ${session.title}`, message: "השיעור יימחק מהלוח. אפשר למחוק רק שיעור חד-פעמי שאין בו הרשמות.", confirm: "מחיקה", danger: true }))) return;
+    if (!(await ask({ title: `מחיקת ${session.title}`, message: "השיעור יימחק מהלוח. ניתן למחוק רק שיעור חד-פעמי שאין בו הרשמות.", confirm: "מחיקה", danger: true }))) return;
     setBusy(true);
     try {
       await api.deleteSession(session.id);
@@ -109,19 +114,25 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
   }
 
   return (
-    <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור חד-פעמי או סדנה"}>
+    <Sheet open={open} onClose={() => !busy && onClose()} title={session ? "עריכת שיעור" : "שיעור נוסף או סדנה"}>
       <form className="stack" onSubmit={save}>
         {session?.template_id && (
-          <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל רק על המופע הזה. לשינוי של כל השבועות: "שיעורים קבועים" בהגדרות.</p>
+          <p className="notice notice--info" style={{ margin: 0 }}>השינוי חל על מופע זה בלבד. לשינוי בכל השבועות: "שיעורים קבועים" בהגדרות.</p>
         )}
-        <Field label="סוג">
-          {({ id }) => (
-            <select id={id} className="select" value={d.kind} onChange={(e) => set({ kind: e.target.value as Draft["kind"] })}>
-              <option value="regular">שיעור</option>
-              <option value="workshop">סדנה או שיעור מיוחד</option>
-            </select>
-          )}
-        </Field>
+        {session?.kind === "workshop" && (
+        <fieldset className="kind-pick">
+          <legend>סוג</legend>
+          {KINDS.map((k) => (
+            <label key={k.value} className={`kind-option${d.kind === k.value ? " is-on" : ""}`}>
+              <input type="radio" name="session-kind" value={k.value} checked={d.kind === k.value} onChange={() => set({ kind: k.value })} />
+              <span>
+                <strong>{k.label}</strong>
+                <span className="row-sub" style={{ display: "block" }}>{k.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        )}
         <Field label="שם">
           {({ id }) => <input id={id} className="input" value={d.title} maxLength={80} onChange={(e) => set({ title: e.target.value })} required />}
         </Field>
@@ -146,16 +157,16 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
           <Field label="מינימום">
             {({ id }) => <NumberSelect id={id} value={d.min} options={range(0, d.max)} onChange={(n) => set({ min: n })} />}
           </Field>
-          <Field label="מקומות בסטודיו" error={d.max < booked ? `כבר רשומים ${booked}` : undefined}>
+          <Field label="מקומות בסטודיו" error={d.max < booked ? `כבר נרשמו ${booked}` : undefined}>
             {({ id }) => <NumberSelect id={id} value={d.max} options={range(Math.max(1, booked), STUDIO_MAX)} onChange={(n) => set({ max: n, min: Math.min(d.min, n) })} />}
           </Field>
         </div>
         <label className="checkbox-line">
           <input type="checkbox" checked={d.zoom} onChange={(e) => set({ zoom: e.target.checked })} />
-          <span>אפשר להשתתף גם בזום</span>
+          <span>ניתן להשתתף גם בזום</span>
         </label>
         {d.zoom && (
-          <Field label="קישור לזום (לא חובה)" hint="נשלח רק למי שנרשם בזום." error={urlOk ? undefined : "קישור צריך להתחיל ב-https://"}>
+          <Field label="קישור לזום (לא חובה)" hint="יישלח רק לנרשמים בזום." error={urlOk ? undefined : "הקישור צריך להתחיל ב-https://"}>
             {({ id, describedBy }) => (
               <input id={id} className="input input--ltr" type="url" value={d.zoomUrl} aria-describedby={describedBy} placeholder="https://zoom.us/j/…"
                 onChange={(e) => set({ zoomUrl: e.target.value })} />
@@ -163,7 +174,7 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
           </Field>
         )}
         <div className="btn-row">
-          <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "שומרים…" : "שמירה"}</button>
+          <button type="submit" className="btn btn--primary" disabled={busy || !valid}>{busy ? "בשמירה…" : "שמירה"}</button>
           <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>חזרה</button>
         </div>
         {session && !session.template_id && !anyBookings && (

@@ -12,18 +12,18 @@ export function Pending({ profile, hasHealth, onFillHealth }: { profile: Profile
       </div>
       {blocked ? (
         <>
-          <h1>החשבון לא פעיל כרגע</h1>
-          <p>אם זו טעות, כדאי לפנות לליאור.</p>
+          <h1>החשבון אינו פעיל כרגע</h1>
+          <p>אם נראה לך שמדובר בטעות, ניתן לפנות לליאור.</p>
         </>
       ) : (
         <>
           <h1>{profile.full_name ? `שלום ${profile.full_name.split(" ")[0]},` : "שלום,"} תודה שנרשמת</h1>
-          <p>ליאור תאשר את החשבון בקרוב, ואז אפשר יהיה להירשם לשיעורים.</p>
+          <p>ליאור תאשר את החשבון בקרוב, ולאחר מכן ניתן יהיה להירשם לשיעורים.</p>
           {hasHealth ? (
-            <p className="notice notice--ok">הצהרת הבריאות התקבלה. אין צורך לעשות שום דבר נוסף.</p>
+            <p className="notice notice--ok">הצהרת הבריאות התקבלה. אין צורך בפעולה נוספת.</p>
           ) : (
             <>
-              <p className="notice notice--info">בינתיים אפשר כבר למלא את הצהרת הבריאות, כדי שהכול יהיה מוכן.</p>
+              <p className="notice notice--info">בינתיים ניתן כבר למלא את הצהרת הבריאות, כדי שהכול יהיה מוכן.</p>
               <button type="button" className="btn btn--primary btn--block" onClick={onFillHealth}>
                 מילוי הצהרת בריאות
               </button>
