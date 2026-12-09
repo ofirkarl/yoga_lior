@@ -2,7 +2,7 @@
 // ההרשאות נאכפות בבסיס הנתונים (RLS ופונקציות), לא כאן.
 import { createClient, type Session } from "@supabase/supabase-js";
 import type {
-  AdminSession, AttendMode, ImportedBalance, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
+  AdminSession, AttendMode, ImportedBalance, PaymentIssue, Dashboard, Entitlement, HealthAnswers, Member, MyBooking, Order, PaymentMethod,
   PendingOrder, Product, Profile, ScheduleItem, ShopProduct, UserStatus,
   ClassRules, HealthRecord, OnlinePayments, Announcement, ClassTemplate, ProductInput, SessionInput, ShelfProduct, TemplateInput,
 } from "./types";
@@ -61,6 +61,7 @@ export const api = {
   async changePassword(newPassword: string): Promise<void> {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
+    // אחרי 0022 הסימון יורד בטריגר על החלפת הסיסמה; הקריאה נשארת לתאימות
     must(await supabase.rpc("mark_password_changed"));
   },
 
@@ -227,6 +228,15 @@ export const api = {
 
   async getPendingOrders(): Promise<PendingOrder[]> {
     return (must(await supabase.rpc("admin_pending_orders")) as PendingOrder[]).map((o) => ({ ...o, amount_ils: Number(o.amount_ils) }));
+  },
+
+  /** תשלומים שדורשים טיפול: תשלום כפול, או תשלום שעבר בלי שהכרטיסייה נפתחה */
+  async getPaymentIssues(): Promise<PaymentIssue[]> {
+    return (must(await supabase.rpc("admin_payment_issues")) as PaymentIssue[]).map((x) => ({ ...x, amount_ils: Number(x.amount_ils) }));
+  },
+
+  async resolvePaymentIssue(i: PaymentIssue): Promise<void> {
+    must(await supabase.rpc("admin_resolve_payment_issue", { p_order: i.order_id, p_issue: i.issue, p_doc: i.detail }));
   },
 
   async confirmOrder(orderId: string, method: PaymentMethod): Promise<void> {
@@ -457,8 +467,8 @@ export const api = {
   },
 
   async importBalances(rows: { full_name: string; email: string | null; phone: string | null; entries_left: number; valid_until: string }[]):
-    Promise<{ inserted: number; claimed: number }> {
-    return must(await supabase.rpc("admin_import_balances", { p_rows: rows })) as { inserted: number; claimed: number };
+    Promise<{ inserted: number; skipped?: number; claimed: number }> {
+    return must(await supabase.rpc("admin_import_balances", { p_rows: rows })) as { inserted: number; skipped?: number; claimed: number };
   },
 
   async claimBalance(balanceId: string, userId: string): Promise<void> {

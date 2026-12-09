@@ -14,11 +14,12 @@ export function SystemStatus() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [backup, push, phone, balances] = await Promise.all([
+      const [backup, push, phone, balances, pay] = await Promise.all([
         api.backupStatus().catch(() => null),
         getPushState().catch(() => "unsupported" as const),
         api.getContactPhone().catch(() => null),
         api.listBalances().catch(() => null),
+        api.getOnlinePayments().catch(() => null),
       ]);
       if (!alive) return;
       const claimed = balances?.filter((b) => b.claimed_by).length ?? 0;
@@ -51,9 +52,11 @@ export function SystemStatus() {
           mark: balances && balances.length > 0 ? (claimed === balances.length ? "done" : "wait") : "todo",
         },
         {
-          name: "תשלום באשראי (Grow)",
-          detail: "ממתין לחיבור. עד אז הזמנות מאושרות ידנית, והכרטיסייה נפתחת באישור.",
-          mark: "wait",
+          name: "תשלום באפליקציה (מורנינג)",
+          detail: pay === null ? "לא ניתן לקרוא כרגע."
+            : pay.on ? "פעיל. מתאמנים משלמים בדף של מורנינג, והכרטיסייה נפתחת לבד."
+            : "כבוי. הזמנות מתואמות בוואטסאפ ומאושרות ידנית. ההפעלה בלשונית שיעורים, תחת הגדרות.",
+          mark: pay?.on ? "done" : "todo",
         },
         {
           name: "אבטחה ופרטיות",

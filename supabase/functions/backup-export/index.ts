@@ -13,7 +13,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // כל הטבלאות שמחזיקות מידע של הסטודיו. סודות (Vault) ומנויי התראות לא נכללים.
 const TABLES = [
   "settings", "profiles", "health_declarations", "products", "payments", "entitlements",
-  "class_templates", "class_sessions", "session_private", "bookings", "imported_balances",
+  "class_templates", "class_sessions", "session_private", "bookings", "orders", "imported_balances",
   "admin_allowlist", "audit_log",
 ] as const;
 const PAGE = 1000;
@@ -39,7 +39,13 @@ Deno.serve(async (req) => {
   const { data: token } = await admin.rpc("get_backup_token");
   const given = req.headers.get("x-backup-token") ?? "";
   if (!token || !safeEqual(given, String(token))) {
-    await admin.from("audit_log").insert({ action: "backup_denied", details: { ip: req.headers.get("x-forwarded-for") ?? null } });
+    // הכתובת פתוחה לאינטרנט: רושמים ניסיון כושל אחד לכל היותר בכל 10 דקות, כדי שאי אפשר יהיה להציף את היומן
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const { count } = await admin.from("audit_log").select("id", { count: "exact", head: true })
+      .eq("action", "backup_denied").gte("created_at", since);
+    if (!count) {
+      await admin.from("audit_log").insert({ action: "backup_denied", details: { ip: req.headers.get("x-forwarded-for") ?? null } });
+    }
     return json(401, { error: "bad_token" });
   }
 

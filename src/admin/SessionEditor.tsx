@@ -41,14 +41,20 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
   const ask = useAsk();
   const [d, setD] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false);
+  // קישור הזום נטען בנפרד. עד שהוא מגיע לא שולחים אותו, כדי ששמירה מהירה לא תמחק קישור קיים.
+  const [zoomLoaded, setZoomLoaded] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     if (session) {
       setD(fromSession(session));
-      api.getSessionZoomUrl(session.id).then((u) => setD((x) => ({ ...x, zoomUrl: u }))).catch(() => {});
+      setZoomLoaded(false);
+      api.getSessionZoomUrl(session.id)
+        .then((u) => { setD((x) => ({ ...x, zoomUrl: u })); setZoomLoaded(true); })
+        .catch(() => {});
     } else {
       setD(blank());
+      setZoomLoaded(true);
     }
   }, [open, session]);
 
@@ -64,13 +70,14 @@ export function SessionEditor({ session, open, onClose, onSaved }: {
     if (!valid) return;
     if (moved && anyBookings && !(await ask({
       title: "שינוי מועד לשיעור עם נרשמים",
-      message: "ההרשמות נשמרות במועד החדש. כדאי לעדכן את הנרשמים בוואטסאפ, כי הם לא מקבלים הודעה אוטומטית על שינוי שעה.",
+      message: "ההרשמות נשמרות במועד החדש. מי שהפעילו התראות יקבלו הודעה על השינוי. למי שלא, כדאי לעדכן בוואטסאפ.",
       confirm: "שמירת המועד החדש",
     }))) return;
     const input: SessionInput = {
       title: d.title.trim(), kind: d.kind, starts_at: `${d.date} ${d.time}:00 Asia/Jerusalem`,
       duration_min: d.duration, min_participants: d.min, max_participants: d.max, zoom_enabled: d.zoom,
-      zoom_url: d.zoom ? d.zoomUrl.trim() : "",
+      // בלי השדה, השרת לא נוגע בקישור הקיים
+      ...(zoomLoaded ? { zoom_url: d.zoom ? d.zoomUrl.trim() : "" } : {}),
     };
     setBusy(true);
     try {

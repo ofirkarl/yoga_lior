@@ -63,13 +63,16 @@ function Gate() {
     }
   }, []);
 
+  // Supabase שולחת אירוע גם ברענון טוקן ובחזרה ללשונית. טוענים מחדש רק כשהמשתמש עצמו מתחלף,
+  // אחרת טופס שבאמצע מילוי (הצהרת בריאות) מתאפס.
+  const uid = session ? session.user.id : null;
   useEffect(() => {
-    if (session) loadProfile();
+    if (uid) loadProfile();
     else {
       setProfile(null);
       setHasHealth(null);
     }
-  }, [session, loadProfile]);
+  }, [uid, loadProfile]);
 
   if (session === undefined) return <Loading />;
   if (!session) return <Login />;

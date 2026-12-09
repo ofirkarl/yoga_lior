@@ -30,6 +30,21 @@ create function t.as_user(p_id uuid) returns void language sql as $$
 $$;
 grant execute on all functions in schema t to anon, authenticated;
 
+-- הצהרת בריאות תקינה (גרסה 2), כמו שהטופס שולח
+create function t.health(p_name text) returns jsonb language sql as $$
+  select jsonb_build_object('first_name', split_part(p_name, ' ', 1), 'last_name', coalesce(nullif(split_part(p_name, ' ', 2), ''), 'כהן'),
+    'birth_date', '1990-01-01', 'phone', '0501234567', 'email', '', 'practiced_before', 'no', 'practice_details', '',
+    'back_joint_pain', 'no', 'health_issue', 'no', 'regular_medication', 'no', 'surgery', 'no',
+    'menstrual_irregularity', 'no', 'gynecological_issue', 'no', 'anything_else', 'no', 'declaration_accepted', true)
+$$;
+grant execute on function t.health(text) to anon, authenticated;
+
+-- מזהה שיעור לפי שם, גם כשהמתאמנת לא רואה אותו בקריאה ישירה (האפליקציה מקבלת אותו מ-get_schedule_v2)
+create function t.sid(p_title text) returns uuid language sql security definer set search_path = public as $$
+  select id from class_sessions where title = p_title order by starts_at limit 1
+$$;
+grant execute on function t.sid(text) to anon, authenticated;
+
 -- משתמשות: ליאור (מנהלת), דנה, מיכל
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'lior@example.com', '{"full_name":"ליאור"}'),
@@ -95,15 +110,15 @@ update class_sessions set cancel_deadline = now() - interval '1 minute' where ti
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.ok((select count(*) from get_schedule(now(), now() + interval '60 days')) = 3, 'מתאמנת מאושרת רואה את הלוח');
-select t.fails('select book_class((select id from class_sessions where title = ''רמה 1''))', 'health_declaration_required',
+select t.fails('select book_class(t.sid(''רמה 1''))', 'health_declaration_required',
                'אי אפשר להירשם בלי הצהרת בריאות');
 select t.ok(not has_health_declaration(), 'לפני מילוי: אין הצהרה');
-select submit_health_declaration('{"q1": false}', 'דנה כהן');
+select submit_health_declaration(t.health('דנה כהן'), 'דנה כהן', 'v2');
 select t.ok(has_health_declaration(), 'אחרי מילוי: המתאמנת יודעת שמילאה');
 select t.ok((select count(*) from health_declarations) = 1 and (select bool_and(user_id = auth.uid()) from health_declarations), 'מתאמנת רואה רק את ההצהרה של עצמה, כדי לעדכן אותה');
-select t.fails('select book_class((select id from class_sessions where title = ''רמה 1''))', 'no_entitlement',
+select t.fails('select book_class(t.sid(''רמה 1''))', 'no_entitlement',
                'אי אפשר להירשם בלי כרטיסייה');
-select t.fails('select book_class((select id from class_sessions where title = ''רחוק''))', 'too_early',
+select t.fails('select book_class(t.sid(''רחוק''))', 'too_early',
                'אי אפשר להירשם יותר מחודש מראש');
 select t.ok((select count(*) from session_private) = 0, 'קישור זום מוסתר ממי שלא נרשמה לזום');
 reset role;
@@ -123,11 +138,11 @@ reset role;
 -- ===== דנה נרשמת =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select book_class((select id from class_sessions where title = 'רמה 1'));
+select book_class(t.sid('רמה 1'));
 select t.ok((select entries_left from entitlements where title = 'ניסיון') = 0, 'ההרשמה השתמשה בכרטיסייה שתוקפה נגמר ראשון');
 select t.ok((select status = 'used_up' from entitlements where title = 'ניסיון'), 'כרטיסייה שנגמרה מסומנת כמנוצלת');
-select t.fails('select book_class((select id from class_sessions where title = ''רמה 1''))', 'already_booked', 'אין הרשמה כפולה');
-select t.fails('select book_class((select id from class_sessions where title = ''רמה 1''), ''zoom'')', 'already_booked', 'אין הרשמה כפולה גם לזום');
+select t.fails('select book_class(t.sid(''רמה 1''))', 'already_booked', 'אין הרשמה כפולה');
+select t.fails('select book_class(t.sid(''רמה 1''), ''zoom'')', 'already_booked', 'אין הרשמה כפולה גם לזום');
 select t.ok((select booked_studio = max_participants and booked_zoom = 0 and waitlist_count = 0 and min_participants = 0
              from get_schedule_v2(now(), now() + interval '30 days') where title = 'רמה 1'), 'מתאמנת רואה רק שהשיעור מלא, בלי מספרים ובלי מינימום');
 select t.ok((select min_participants = 0 and waitlist_count = 0 from get_schedule(now(), now() + interval '30 days') where title = 'רמה 1'), 'גם הלוח הישן לא חושף תפוסה');
@@ -138,8 +153,8 @@ reset role;
 -- ===== מיכל: השיעור מלא (מקסימום 1) =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select submit_health_declaration('{"q1": false}', 'מיכל לוי');
-select t.ok((select status from book_class((select id from class_sessions where title = 'רמה 1'), 'studio', true)) = 'waitlist', 'שיעור מלא: נכנסים לרשימת המתנה');
+select submit_health_declaration(t.health('מיכל לוי'), 'מיכל לוי', 'v2');
+select t.ok((select status from book_class(t.sid('רמה 1'), 'studio', true)) = 'waitlist', 'שיעור מלא: נכנסים לרשימת המתנה');
 select t.ok((select entries_left from entitlements) = 5, 'רשימת המתנה לא מורידה ניקוב');
 select t.ok((select count(*) from bookings) = 1, 'מתאמנת רואה רק את ההרשמות שלה');
 reset role;
@@ -163,7 +178,7 @@ reset role;
 -- ===== בלי סימון: לא נכנסים אוטומטית, והמקום נשאר פתוח =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select t.ok((select status from book_class((select id from class_sessions where title = 'רמה 1'))) = 'waitlist', 'דנה ברשימת המתנה, בלי כניסה אוטומטית');
+select t.ok((select status from book_class(t.sid('רמה 1'))) = 'waitlist', 'דנה ברשימת המתנה, בלי כניסה אוטומטית');
 reset role;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
@@ -171,19 +186,19 @@ select cancel_booking((select id from bookings where status = 'booked'));
 reset role;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select t.ok((select status from bookings where session_id = (select id from class_sessions where title = 'רמה 1') and status in ('booked', 'waitlist')) = 'waitlist',
+select t.ok((select status from bookings where session_id = t.sid('רמה 1') and status in ('booked', 'waitlist')) = 'waitlist',
             'בלי סימון: לא נכנסים אוטומטית');
 select cancel_booking((select id from bookings where status = 'waitlist'));
 reset role;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select t.ok((select status from book_class((select id from class_sessions where title = 'רמה 1'))) = 'booked', 'המקום שהתפנה פתוח להרשמה רגילה');
+select t.ok((select status from book_class(t.sid('רמה 1'))) = 'booked', 'המקום שהתפנה פתוח להרשמה רגילה');
 reset role;
 
 -- ===== ביטול מאוחר: לא מחזיר ניקוב =====
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select book_class((select id from class_sessions where title = 'ערב מאוחר'));
+select book_class(t.sid('ערב מאוחר'));
 select t.ok((select not refunded and new_status = 'late_cancel'
              from cancel_booking((select id from bookings where status = 'booked'))), 'ביטול מאוחר לא מחזיר ניקוב');
 
@@ -196,7 +211,7 @@ reset role;
 
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select t.ok((select status from book_class((select id from class_sessions where title = 'רמה 1'), 'zoom')) = 'booked',
+select t.ok((select status from book_class(t.sid('רמה 1'), 'zoom')) = 'booked',
             'הרשמה לזום עם כרטיסיית זום, גם כשהסטודיו מלא');
 select t.ok((select entries_left from entitlements where title = 'זום 4') = 3, 'ניקוב ירד מכרטיסיית הזום');
 select t.ok((select zoom_url from session_private) = 'https://zoom.us/j/123', 'נרשמת לזום רואה את הקישור');
@@ -214,7 +229,7 @@ update class_sessions set cancel_deadline = now() + interval '2 hours', min_part
 where title = 'רמה 1';
 select t.ok((select count(*) from sessions_below_minimum(24) where title = 'רמה 1') = 1, 'שיעור עם פחות מ-3 נרשמות מסומן');
 select t.ok((select count(*) from health_declarations) = 2, 'מנהלת רואה הצהרות בריאות');
-select t.ok(admin_cancel_session((select id from class_sessions where title = 'רמה 1'), 'אין מספיק נרשמות') = 2,
+select t.ok(admin_cancel_session(t.sid('רמה 1'), 'אין מספיק נרשמות') = 2,
             'ביטול שיעור מבטל את כל ההרשמות');
 select t.ok((select entries_left from entitlements where title = 'זום 4') = 4, 'ביטול שיעור מחזיר ניקוב לזום');
 select t.ok((select entries_left from entitlements e join profiles p on p.id = e.user_id
@@ -386,11 +401,16 @@ reset role;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_member_status('00000000-0000-0000-0000-0000000000c1', 'active');
+reset role;
+-- רכישה חוזרת אמיתית (לא לחיצה כפולה): התשלומים הקודמים נרשמו לפני יותר מדקה
+update payments set created_at = created_at - interval '2 minutes';
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_record_payment('00000000-0000-0000-0000-0000000000c1', (select id from products where name = 'כרטיסייה 5'), 'cash', 375);
 select admin_record_payment('00000000-0000-0000-0000-0000000000d1', (select id from products where name = 'כרטיסייה 5'), 'cash', 375);
 select admin_record_payment('00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'כרטיסייה 5'), 'cash', 375);
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select submit_health_declaration('{"q1": false}', 'נועה');
+select submit_health_declaration(t.health('נועה'), 'נועה', 'v2');
 reset role;
 insert into class_sessions (title, starts_at, duration_min, min_participants, max_participants, zoom_enabled, cancel_deadline)
 values ('תור', now() + interval '1 day', 60, 1, 1, false, now() + interval '20 hours'),
@@ -401,11 +421,11 @@ delete from net.requests;
 -- מיכל רשומה, דנה ואחריה נועה ברשימה
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select book_class((select id from class_sessions where title = 'תור'));
+select book_class(t.sid('תור'));
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select book_class((select id from class_sessions where title = 'תור'));
+select book_class(t.sid('תור'));
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select book_class((select id from class_sessions where title = 'תור'));
+select book_class(t.sid('תור'));
 -- מיכל מבטלת: המקום נשמר לדנה, הראשונה בתור
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'תור' and b.user_id = auth.uid() and b.status = 'booked'));
@@ -421,14 +441,14 @@ select t.fails($q$select accept_offer((select b.id from bookings b join class_se
 select t.fails($q$select accept_offer((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'תור' and b.user_id = '00000000-0000-0000-0000-0000000000d1'))$q$,
                'not_allowed', 'אי אפשר לאשר הצעה של מישהי אחרת');
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select t.ok((select status from book_class((select id from class_sessions where title = 'תור'))) = 'waitlist', 'המקום השמור לא פנוי להרשמה רגילה');
+select t.ok((select status from book_class(t.sid('תור'))) = 'waitlist', 'המקום השמור לא פנוי להרשמה רגילה');
 select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'תור' and b.user_id = auth.uid() and b.status = 'waitlist'));
 reset role;
 select t.ok((select count(*) from net.requests where body->>'event' = 'waitlist_offer') = 1, 'יצאה הודעה על ההצעה');
 
 -- דנה לא ענתה בזמן: התור עובר לנועה
 update bookings set offer_expires_at = now() - interval '1 second'
-where user_id = '00000000-0000-0000-0000-0000000000d1' and session_id = (select id from class_sessions where title = 'תור');
+where user_id = '00000000-0000-0000-0000-0000000000d1' and session_id = t.sid('תור');
 select process_waitlists();
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
@@ -447,11 +467,11 @@ reset role;
 -- כניסה אוטומטית קודמת להצעה לפי התור
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select book_class((select id from class_sessions where title = 'אוטו'));
+select book_class(t.sid('אוטו'));
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select book_class((select id from class_sessions where title = 'אוטו'));
+select book_class(t.sid('אוטו'));
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select book_class((select id from class_sessions where title = 'אוטו'), 'studio', true);
+select book_class(t.sid('אוטו'), 'studio', true);
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'אוטו' and b.user_id = auth.uid()));
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
@@ -464,11 +484,11 @@ reset role;
 -- חצי שעה לפני השיעור: הודעה לכולן, הראשונה שמאשרת מקבלת
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select book_class((select id from class_sessions where title = 'קרוב'));
+select book_class(t.sid('קרוב'));
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
-select book_class((select id from class_sessions where title = 'קרוב'));
+select book_class(t.sid('קרוב'));
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select book_class((select id from class_sessions where title = 'קרוב'));
+select book_class(t.sid('קרוב'));
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'קרוב' and b.user_id = auth.uid()));
 reset role;
@@ -489,9 +509,9 @@ insert into class_sessions (title, starts_at, duration_min, min_participants, ma
 values ('הגדרה', now() + interval '1 day', 60, 1, 1, false, now() + interval '20 hours');
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
-select book_class((select id from class_sessions where title = 'הגדרה'));
+select book_class(t.sid('הגדרה'));
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select book_class((select id from class_sessions where title = 'הגדרה'));
+select book_class(t.sid('הגדרה'));
 select t.as_user('00000000-0000-0000-0000-0000000000a2');
 select cancel_booking((select b.id from bookings b join class_sessions s on s.id = b.session_id where s.title = 'הגדרה' and b.user_id = auth.uid()));
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
@@ -559,11 +579,11 @@ select t.ok((select count(*) from class_sessions where title in ('אוטומטי
 
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
-select t.fails($q$select admin_set_keep_open((select id from class_sessions where title = 'להשאיר'), true)$q$, 'admin_only', 'מתאמנת לא קובעת "לא לבטל"');
+select t.fails($q$select admin_set_keep_open(t.sid('להשאיר'), true)$q$, 'admin_only', 'מתאמנת לא קובעת "לא לבטל"');
 select t.fails($q$select admin_set_class_rules(true, 1, '20:00', 3)$q$, 'admin_only', 'מתאמנת לא משנה את כללי הקיום');
 select t.fails($q$select auto_cancel_sessions()$q$, 'permission denied', 'מתאמנת לא מפעילה ביטול אוטומטי');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select admin_set_keep_open((select id from class_sessions where title = 'להשאיר'), true);
+select admin_set_keep_open(t.sid('להשאיר'), true);
 reset role;
 
 select t.ok(auto_cancel_sessions() = 0, 'לפני מועד הביטול שום שיעור לא מבוטל');
@@ -639,8 +659,7 @@ select t.fails($q$select admin_update_health_declaration('00000000-0000-0000-000
 select t.fails($q$select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1')$q$, 'admin_only', 'מתאמנת לא מבקשת מילוי מחדש');
 update profiles set health_refill_requested_at = now() where id = auth.uid();
 select t.ok((select health_refill_requested_at is null from profiles where id = auth.uid()), 'מתאמנת לא מסמנת לעצמה מילוי מחדש');
-update health_declarations set answers = '{}' where user_id = auth.uid();
-select t.ok((select answers <> '{}'::jsonb from health_declarations where user_id = auth.uid()), 'מתאמנת לא משנה הצהרה שכבר נחתמה');
+select t.fails($q$update health_declarations set answers = '{}' where user_id = auth.uid()$q$, 'permission denied', 'מתאמנת לא משנה הצהרה שכבר נחתמה');
 
 select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_update_health_declaration('00000000-0000-0000-0000-0000000000d1',
@@ -657,7 +676,7 @@ select t.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1');
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.ok(not has_health_declaration(), 'אחרי בקשה למלא מחדש, דנה תתבקש לחתום שוב');
-select submit_health_declaration('{"practiced_before": "no"}', 'דנה כהן', 'v2');
+select submit_health_declaration(t.health('דנה כהן'), 'דנה כהן', 'v2');
 select t.ok(has_health_declaration(), 'אחרי חתימה מחדש ההצהרה בתוקף');
 select t.ok((select count(*) from health_declarations) = 2, 'ההצהרה הקודמת נשמרת בהיסטוריה');
 reset role;
@@ -790,5 +809,170 @@ select promote_waitlist('00000000-0000-0000-0000-0000000005a1');
 select t.ok((select status = 'booked' from bookings where id = '00000000-0000-0000-0000-0000000005b1'), 'מי שנרשמה אוטומטית נכנסה לשיעור');
 select t.ok((select count(*) from net.requests where body->>'event' = 'waitlist_auto_booked'
   and body->>'booking_id' = '00000000-0000-0000-0000-0000000005b1') = 1, 'ונשלחה לה התראה שהיא בפנים');
+
+-- ===== תיקוני אבטחה (0022) =====
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails($q$insert into health_declarations (user_id, answers, signature_name) values (auth.uid(), '{}', 'xx')$q$, 'permission denied', 'מתאמנת לא כותבת הצהרה ישירות לטבלה');
+select t.fails($q$select submit_health_declaration('{}', 'דנה כהן', 'v2')$q$, 'invalid_input', 'הצהרה ריקה נדחית בשרת');
+select t.fails($q$select submit_health_declaration(t.health('דנה כהן') - 'surgery', 'דנה כהן', 'v2')$q$, 'invalid_input', 'שאלה בלי תשובה נדחית בשרת');
+select t.fails($q$select submit_health_declaration(t.health('דנה כהן') || '{"declaration_accepted": false}', 'דנה כהן', 'v2')$q$, 'invalid_input', 'בלי אישור ההצהרה נדחה בשרת');
+select t.fails($q$select submit_health_declaration(t.health('דנה כהן') || '{"practiced_before": "yes"}', 'דנה כהן', 'v2')$q$, 'invalid_input', 'תרגול קודם בלי פירוט נדחה');
+select t.fails($q$select submit_health_declaration(t.health('דנה כהן'), 'דנה כהן', 'v1')$q$, 'invalid_input', 'טופס בגרסה ישנה נדחה');
+select t.ok((select count(*) from sessions_below_minimum(9999)) = 0, 'מתאמנת לא מקבלת רשימת שיעורים מתחת למינימום');
+select t.fails($q$update profiles set phone = 'abc<script>' where id = auth.uid()$q$, 'profiles_phone_fmt', 'טלפון לא תקין נדחה');
+select t.fails($q$update profiles set full_name = repeat('א', 81) where id = auth.uid()$q$, 'profiles_name_len', 'שם ארוך מדי נדחה');
+reset role;
+
+insert into class_sessions (title, kind, starts_at, duration_min, min_participants, max_participants, cancel_deadline)
+values ('פרטי-0022', 'private', now() + interval '5 days', 60, 1, 1, now()),
+       ('מילוי-0022', 'regular', now() + interval '6 days', 60, 1, 8, now());
+insert into products (name, kind, mode, price_ils, entries, validity_days) values ('מוצר-0022', 'punch', 'studio', 100, 5, 60);
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok(not exists (select 1 from class_sessions where title = 'פרטי-0022'), 'מתאמנת לא רואה שיעור פרטי');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok(exists (select 1 from class_sessions where title = 'פרטי-0022'), 'המנהלת רואה שיעור פרטי');
+select t.ok((select count(*) from sessions_below_minimum(9999)) >= 0, 'המנהלת עדיין יכולה לקרוא שיעורים מתחת למינימום');
+select admin_record_payment('00000000-0000-0000-0000-0000000000d1', (select id from products where name = 'מוצר-0022'), 'cash', 100);
+select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails($q$select book_class(t.sid('מילוי-0022'))$q$, 'health_declaration_required',
+               'אחרי בקשה למילוי מחדש, השרת לא מאפשר הרשמה לפני חתימה');
+select submit_health_declaration(t.health('דנה כהן'), 'דנה כהן', 'v2');
+select t.ok((select signed_at <= now() from health_declarations where user_id = auth.uid() order by signed_at desc limit 1), 'תאריך החתימה נקבע בשרת');
+select t.ok((select status from book_class(t.sid('מילוי-0022'))) = 'booked', 'אחרי חתימה מחדש ההרשמה עובדת');
+reset role;
+
+-- תשלום כפול על אותה הזמנה
+insert into orders (id, user_id, product_id, title, amount_ils)
+values ('00000000-0000-0000-0000-000000022a01', '00000000-0000-0000-0000-0000000000d1', (select id from products where name = 'מוצר-0022'), 'מוצר-0022', 100);
+select t.ok((select status from complete_online_order('00000000-0000-0000-0000-000000022a01', 'DOC-0022-1', 'TX-1', 100)) = 'paid', 'תשלום ראשון סוגר את ההזמנה');
+select complete_online_order('00000000-0000-0000-0000-000000022a01', 'DOC-0022-1', 'TX-1', 100);
+select t.ok(not exists (select 1 from audit_log where action = 'duplicate_payment'), 'הודעה כפולה על אותו מסמך לא נחשבת תשלום כפול');
+select complete_online_order('00000000-0000-0000-0000-000000022a01', 'DOC-0022-2', 'TX-2', 100);
+select complete_online_order('00000000-0000-0000-0000-000000022a01', 'DOC-0022-2', 'TX-2', 100);
+select t.ok((select count(*) from audit_log where action = 'duplicate_payment') = 1, 'תשלום שני במסמך אחר נרשם פעם אחת');
+select t.ok((select count(*) from net.requests where body->>'event' = 'duplicate_payment') = 1, 'וליאור מקבלת התראה על תשלום כפול');
+select t.ok((select count(*) from entitlements where product_id = (select id from products where name = 'מוצר-0022')) = 2, 'תשלום כפול לא פותח כרטיסייה נוספת');
+
+insert into orders (id, user_id, product_id, title, amount_ils)
+values ('00000000-0000-0000-0000-000000022a02', '00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'מוצר-0022'), 'מוצר-0022', 100);
+select t.fails($q$select complete_online_order('00000000-0000-0000-0000-000000022a02', 'DOC-0022-1', 'TX-3', 100)$q$, 'doc_already_used', 'מסמך של הזמנה אחת לא סוגר הזמנה אחרת');
+
+-- התשלום עבר, אבל אי אפשר לפתוח כרטיסייה (שיעור ניסיון שכבר נוצל)
+insert into orders (id, user_id, product_id, title, amount_ils)
+values ('00000000-0000-0000-0000-000000022a03', '00000000-0000-0000-0000-0000000000d1', (select id from products where name = 'ניסיון'), 'ניסיון', 60);
+select t.ok((select status = 'paid' and needs_attention like '%product_once_per_user%' and entitlement_id is null
+             from complete_online_order('00000000-0000-0000-0000-000000022a03', 'DOC-0022-3', 'TX-4', 60)),
+            'תשלום שעבר בלי כרטיסייה נרשם כדורש טיפול, בלי שגיאה למורנינג');
+select t.ok(exists (select 1 from payments where grow_asmachta = 'DOC-0022-3'), 'והתשלום עצמו נרשם');
+select t.ok((select count(*) from net.requests where body->>'event' = 'order_needs_attention') = 1, 'וליאור מקבלת התראה');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails('select * from admin_payment_issues()', 'admin_only', 'מתאמנת לא רואה תקלות תשלום');
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) from admin_payment_issues()) = 2, 'ליאור רואה את שתי התקלות');
+select admin_resolve_payment_issue('00000000-0000-0000-0000-000000022a03', 'no_entitlement');
+select admin_resolve_payment_issue('00000000-0000-0000-0000-000000022a01', 'duplicate_payment', 'DOC-0022-2');
+select t.ok((select count(*) from admin_payment_issues()) = 0, 'אחרי טיפול התקלות יורדות מהרשימה');
+reset role;
+
+-- הזמנה ממתינה אחת לכל מוצר (למיכל כבר יש הזמנה ממתינה ל"מוצר-0022" מהבדיקה הקודמת)
+select t.fails($q$insert into orders (user_id, product_id, title, amount_ils) values ('00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'מוצר-0022'), 'ב', 100)$q$,
+               'orders_one_pending', 'אין שתי הזמנות ממתינות לאותו מוצר');
+
+-- תשלום מאוחר על הזמנה שבוטלה, כשבינתיים נפתחה הזמנה ממתינה חדשה לאותו מוצר (022a02)
+insert into orders (id, user_id, product_id, title, amount_ils, status, cancelled_at)
+values ('00000000-0000-0000-0000-000000022a04', '00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'מוצר-0022'), 'מוצר-0022', 100,
+        'cancelled', now() - interval '1 hour');
+select t.ok((select status = 'paid' and entitlement_id is not null
+             from complete_online_order('00000000-0000-0000-0000-000000022a04', 'DOC-0022-4', 'TX-5', 100)),
+            'תשלום מאוחר על הזמנה מבוטלת נרשם ופותח כרטיסייה גם כשיש הזמנה ממתינה חדשה');
+select t.ok((select status = 'cancelled' from orders where id = '00000000-0000-0000-0000-000000022a02'),
+            'וההזמנה הממתינה החדשה לאותו מוצר מתבטלת');
+
+-- סיסמה זמנית: הדגל יורד רק כשהסיסמה באמת מוחלפת
+reset role;
+update profiles set must_change_password = true where id = '00000000-0000-0000-0000-0000000000a2';
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select mark_password_changed();
+reset role;
+select t.ok((select must_change_password from profiles where id = '00000000-0000-0000-0000-0000000000a2'), 'קריאה ל-mark_password_changed לבד לא מורידה את חובת ההחלפה');
+update auth.users set encrypted_password = 'hash-new' where id = '00000000-0000-0000-0000-0000000000a2';
+select t.ok(not (select must_change_password from profiles where id = '00000000-0000-0000-0000-0000000000a2'), 'החלפת סיסמה אמיתית מורידה את חובת ההחלפה');
+
+-- שיעורים: מתאמנת רואה בקריאה ישירה רק שיעורים שהיא רשומה אליהם
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.ok(not exists (select 1 from class_sessions s where not exists (select 1 from bookings b where b.session_id = s.id and b.user_id = auth.uid())),
+            'קריאה ישירה מחזירה רק שיעורים עם הרשמה שלה');
+select t.ok((select count(*) from get_schedule_v2(now(), now() + interval '30 days')) > 0, 'לוח השיעורים עדיין מוצג');
+reset role;
+
+
+-- ===== שלב 2: עמידות (0023) =====
+select t.ok(pg_get_functiondef('accept_offer'::regproc) ~ 'perform 1 from class_sessions where id = v_b.session_id for update.*select \* into v_b from bookings where id = p_booking for update',
+            'אישור הצעה נועל קודם את השיעור ואחר כך את ההרשמה');
+select t.ok(pg_get_functiondef('cancel_booking'::regproc) like '%perform 1 from class_sessions where id = v_b.session_id for update%', 'גם ביטול');
+select t.ok(pg_get_functiondef('decline_offer'::regproc) like '%perform 1 from class_sessions where id = v_b.session_id for update%', 'וגם ויתור');
+
+insert into class_sessions (title, kind, starts_at, duration_min, min_participants, max_participants, cancel_deadline)
+values ('חסימה-0023', 'regular', now() + interval '8 days', 60, 1, 1, now()),
+       ('סדנה-0023', 'workshop', now() + interval '9 days', 120, 5, 8, now() + interval '8 days');
+
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_record_payment('00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'מוצר-0022'), 'cash', 100);
+select t.fails($q$select admin_record_payment('00000000-0000-0000-0000-0000000000a2', (select id from products where name = 'מוצר-0022'), 'cash', 100)$q$,
+               'duplicate_payment_recent', 'אותו תשלום פעמיים בתוך דקה נדחה');
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select t.ok((select status from book_class(t.sid('חסימה-0023'))) = 'booked', 'מיכל נרשמה');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select book_class(t.sid('חסימה-0023'), 'studio', true);
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_member_status('00000000-0000-0000-0000-0000000000a2', 'blocked');
+reset role;
+select t.ok((select status from bookings where session_id = t.sid('חסימה-0023') and user_id = '00000000-0000-0000-0000-0000000000a2') = 'cancelled', 'חסימה מבטלת הרשמות עתידיות');
+select t.ok((select status from bookings where session_id = t.sid('חסימה-0023') and user_id = '00000000-0000-0000-0000-0000000000d1' and status in ('booked','waitlist')) = 'booked',
+            'והמקום עובר מיד לבא בתור');
+update profiles set status = 'active' where id = '00000000-0000-0000-0000-0000000000a2';
+
+-- כללי הקיום לא דורסים מינימום של סדנה
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_class_rules(false, 2, '20:00', 3);
+reset role;
+select t.ok((select min_participants from class_sessions where id = t.sid('סדנה-0023')) = 5, 'מינימום של סדנה נשמר');
+select t.ok((select min_participants from class_sessions where id = t.sid('חסימה-0023')) = 1, 'שיעור רגיל: המינימום לא עולה מעל המקסימום');
+
+-- ייבוא כפול
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select t.ok((admin_import_balances('[{"full_name":"כפול כפולי","phone":"0529999999","entries_left":3,"valid_until":"2027-06-01"}]'::jsonb) ->> 'inserted')::int = 1, 'ייבוא ראשון נכנס');
+select t.ok((admin_import_balances('[{"full_name":"כפול כפולי","phone":"052-999-9999","entries_left":3,"valid_until":"2027-06-01"}]'::jsonb) ->> 'skipped')::int = 1, 'אותה שורה שוב מדולגת');
+reset role;
+select t.ok((select count(*) from imported_balances where full_name = 'כפול כפולי') = 1, 'אין יתרה כפולה');
+
+-- בקשה למילוי מחדש חוסמת גם אישור הצעה
+insert into class_sessions (title, kind, starts_at, duration_min, min_participants, max_participants, cancel_deadline)
+values ('הצעה-0023', 'regular', now() + interval '10 days', 60, 1, 1, now());
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select book_class(t.sid('הצעה-0023'));
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select book_class(t.sid('הצעה-0023'));
+select t.as_user('00000000-0000-0000-0000-0000000000a2');
+select cancel_booking((select id from bookings where session_id = t.sid('הצעה-0023') and user_id = auth.uid()));
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_request_health_refill('00000000-0000-0000-0000-0000000000d1');
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select t.fails($q$select accept_offer((select id from bookings where session_id = t.sid('הצעה-0023') and user_id = auth.uid() and status = 'waitlist'))$q$,
+               'health_declaration_required', 'בלי הצהרה בתוקף אי אפשר לאשר הצעה');
+select submit_health_declaration(t.health('דנה כהן'), 'דנה כהן', 'v2');
+reset role;
 
 \echo 'כל הבדיקות עברו'

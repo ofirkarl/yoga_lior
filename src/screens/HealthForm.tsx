@@ -24,7 +24,9 @@ export function HealthForm({ profile, onDone, onCancel }: { profile: Profile; on
     api.getMyHealthDeclaration()
       .then((prev) => { setHadBefore(!!prev); setA(fromStored(prev?.answers, profile)); })
       .catch(() => setA(emptyAnswers(profile)));
-  }, [profile]);
+  // רק כשהמשתמש מתחלף: עדכון של אובייקט הפרופיל לא מאפס את מה שכבר מולא
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.id]);
 
   if (!a) return <Loading />;
 

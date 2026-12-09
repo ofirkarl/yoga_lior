@@ -1,0 +1,16 @@
+# הגדרות הפונקציות בשרת. נשמרות בריפו כדי שפריסה מחדש לא תשנה אותן בשקט.
+# backup-export, notify-admins ו-morning נקראות בלי JWT (סקריפט הגיבוי, הטריגרים, מורנינג),
+# וכל אחת מאמתת את הקריאה בעצמה: סוד, טוקן בכתובת או הטוקן של המשתמש.
+project_id = "bkfccrwkhookobbvrabo"
+
+[functions.admin-users]
+verify_jwt = true
+
+[functions.backup-export]
+verify_jwt = false
+
+[functions.notify-admins]
+verify_jwt = false
+
+[functions.morning]
+verify_jwt = false

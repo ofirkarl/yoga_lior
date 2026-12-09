@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
-import { errorMessage } from "../lib/errors";
+import { errorCode, errorMessage } from "../lib/errors";
 import { Field, PasswordInput } from "../components/ui";
 
 export function ChangePassword({ onDone }: { onDone: () => void }) {
@@ -23,7 +23,10 @@ export function ChangePassword({ onDone }: { onDone: () => void }) {
       await api.changePassword(pw);
       onDone();
     } catch (err) {
+      // ניסיון חוזר אחרי שהסיסמה כבר נשמרה בפעם הקודמת (למשל ניתוק באמצע): בודקים מחדש במקום להיתקע
+      // אם הסיסמה באמת נשמרה, הטעינה מחדש מעבירה הלאה. אם לא, ההודעה נשארת על המסך.
       setError(errorMessage(err));
+      if (errorCode(err) === "same_password") onDone();
     } finally {
       setBusy(false);
     }

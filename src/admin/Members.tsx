@@ -452,7 +452,7 @@ function MemberDetail({ m, products, onChanged, onStatus, onArchive, onDelete }:
       <div className="btn-row">
         {m.username && <button type="button" className="btn btn--ghost" onClick={reset}>איפוס סיסמה</button>}
         {m.status === "active"
-          ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "היא לא תוכל להירשם לשיעורים. אפשר לבטל את החסימה בכל רגע.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
+          ? <button type="button" className="btn btn--danger" onClick={async () => (await ask({ title: `חסימת ${m.full_name}`, message: "החשבון לא יוכל להירשם לשיעורים, וההרשמות העתידיות שלו יבוטלו (הכניסות יחזרו לכרטיסייה והמקום יעבור לבא בתור). אפשר לבטל את החסימה בכל רגע, אבל ההרשמות לא יחזרו לבד.", confirm: "חסימה", danger: true })) && onStatus("blocked")}>חסימה</button>
           : <button type="button" className="btn btn--primary" onClick={() => onStatus("active")}>{m.status === "pending" ? "אישור" : "ביטול חסימה"}</button>}
         {m.status === "active" && (
           <button type="button" className="btn btn--ghost" onClick={() => onArchive(!m.archived_at)}>

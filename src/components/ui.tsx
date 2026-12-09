@@ -82,6 +82,12 @@ export function Sheet(props: { open: boolean; onClose: () => void; title: string
       ref={ref}
       className="sheet"
       aria-labelledby={titleId}
+      // Esc: במקום שהדפדפן יסגור בעצמו, מבקשים לסגור דרך onClose. אם המסך באמצע פעולה ולא מאשר,
+      // החלון נשאר פתוח, בהתאם למצב באפליקציה.
+      onCancel={(e) => {
+        e.preventDefault();
+        props.onClose();
+      }}
       onClose={() => {
         props.onClose();
         (returnFocus.current as HTMLElement | null)?.focus?.();

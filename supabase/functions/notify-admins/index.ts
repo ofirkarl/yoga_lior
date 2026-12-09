@@ -11,6 +11,9 @@
 //      { "event": "class_cancelled_admin", "session_id": "<uuid>", "user_ids": [...] } → ליאור ביטלה: למי שהיו רשומים
 //      { "event": "class_moved", "session_id": "<uuid>", "old_starts_at": "...", "user_ids": [...] } → שינוי מועד
 //      { "event": "waitlist_auto_booked", "booking_id": "<uuid>" } → נרשמה אוטומטית מרשימת ההמתנה
+//      { "event": "duplicate_payment", "order_id": "<uuid>", "amount": 375 } → תשלום שני לאותה הזמנה, צריך זיכוי
+//      { "event": "order_needs_attention", "order_id": "<uuid>" }  → התשלום עבר אבל הכרטיסייה לא נפתחה
+//   שתי ההתראות האחרונות יוצאות תמיד, גם אם ליאור כיבתה התראות תשלום.
 //   ליאור בוחרת בהגדרות אילו סוגים יוצאים (settings.notify_prefs, מפתח שחסר = פעיל).
 //   2. מהאפליקציה, כמשתמשת מחוברת, כדי לבדוק שההתראות מגיעות למכשיר שלה:
 //      { "event": "test" }  → נשלחת התראה רק למכשירים של מי שביקשה.
@@ -167,6 +170,30 @@ Deno.serve(async (req) => {
         url: "/?tab=room",
         tag: `paid-${body.order_id}`,
       };
+      const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
+      targetUsers = (admins ?? []).map((a) => a.id);
+    } else if ((body.event === "duplicate_payment" || body.event === "order_needs_attention") && typeof body.order_id === "string") {
+      const { data: o } = await admin
+        .from("orders")
+        .select("title, amount_ils, buyer:profiles!inner(full_name)")
+        .eq("id", body.order_id)
+        .maybeSingle();
+      if (!o) return reply(200, { sent: 0, skipped: "no_order" });
+      const buyer = (o.buyer as unknown as { full_name: string } | null)?.full_name || "מתאמן";
+      const amount = Number(body.event === "duplicate_payment" ? body.amount : o.amount_ils) || 0;
+      payload = body.event === "duplicate_payment"
+        ? {
+          title: "תשלום כפול",
+          body: `${buyer} שילם פעמיים על ${o.title} (${amount.toLocaleString("he-IL")} ₪). כדאי להפיק זיכוי במורנינג.`,
+          url: "/?tab=room",
+          tag: `dup-${body.order_id}`,
+        }
+        : {
+          title: "תשלום שדורש טיפול",
+          body: `${buyer} שילם על ${o.title}, אבל הכרטיסייה לא נפתחה אוטומטית. הפרטים בחדר הבקרה.`,
+          url: "/?tab=room",
+          tag: `attention-${body.order_id}`,
+        };
       const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").eq("status", "active");
       targetUsers = (admins ?? []).map((a) => a.id);
     } else if (body.event === "new_order" && typeof body.order_id === "string") {

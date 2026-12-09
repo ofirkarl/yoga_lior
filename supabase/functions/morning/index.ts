@@ -151,17 +151,20 @@ Deno.serve(async (req) => {
       });
       if (error) {
         console.error("complete_online_order failed", error.message);
-        const final = ["order_not_found", "amount_mismatch", "order_not_pending"].some((c) => error.message.includes(c));
+        const final = ["order_not_found", "amount_mismatch", "order_not_pending", "doc_already_used"].some((c) => error.message.includes(c));
         return reply(final ? 200 : 500, { ok: false, error: final ? error.message : "retry" });
       }
       // הקבלה למייל של המתאמן, פעם אחת בלבד. כישלון כאן לא מבטל את התשלום.
       try {
-        const { data: o } = await admin.from("orders").select("user_id, receipt_sent_at").eq("id", hook.orderId).maybeSingle();
-        if (o && !o.receipt_sent_at) {
+        // תופסים את השליחה לפני שליחה, כדי ששתי הודעות במקביל ממורנינג לא ישלחו שתי קבלות
+        const { data: o } = await admin.from("orders").update({ receipt_sent_at: new Date().toISOString() })
+          .eq("id", hook.orderId).is("receipt_sent_at", null).select("user_id").maybeSingle();
+        if (o) {
           const { data: prof } = await admin.from("profiles").select("email").eq("id", o.user_id).maybeSingle();
           const email = validEmail(prof?.email);
-          if (email && await emailDocument(hook.documentId, email)) {
-            await admin.from("orders").update({ receipt_sent_at: new Date().toISOString() }).eq("id", hook.orderId);
+          if (!email || !(await emailDocument(hook.documentId, email))) {
+            // לא נשלח: משחררים, כדי שאפשר יהיה לשלוח ידנית מהאפליקציה
+            await admin.from("orders").update({ receipt_sent_at: null }).eq("id", hook.orderId);
           }
         }
       } catch (e) {
@@ -197,6 +200,12 @@ Deno.serve(async (req) => {
     if (o.status !== "paid" || !o.provider_ref) return reply(400, { error: "receipt_not_ready" });
     try {
       if (body.send === true) {
+        // כתובת חופשית רק למנהלת. מתאמן שולח רק לכתובת שבחשבון שלו.
+        const custom = body.email !== undefined && body.email !== null && body.email !== "";
+        if (custom) {
+          const { data: isAdmin } = await asCaller.rpc("is_admin");
+          if (isAdmin !== true) return reply(403, { error: "admin_only" });
+        }
         let email = validEmail(body.email);
         if (body.email !== undefined && body.email !== null && body.email !== "" && !email) return reply(400, { error: "bad_email" });
         if (!email) {
@@ -218,7 +227,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  let order: { id: string; title: string; amount_ils: number | string } | null = null;
+  let order: { id: string; title: string; amount_ils: number | string; payment_url?: string | null; checkout_started_at?: string | null } | null = null;
   if (body.action === "test") {
     const { data, error } = await asCaller.rpc("admin_create_test_order");
     if (error) return reply(403, { error: error.message.includes("admin_only") ? "admin_only" : "order_failed" });
@@ -235,6 +244,13 @@ Deno.serve(async (req) => {
     return reply(400, { error: "unknown_action" });
   }
   if (!order) return reply(500, { error: "order_failed" });
+
+  // דף תשלום שנפתח בחצי השעה האחרונה לאותה הזמנה: מחזירים אותו, כדי שלחיצה כפולה
+  // או חזרה לאחור לא ייצרו דף תשלום שני (ואפשרות לשלם פעמיים).
+  if (body.action === "checkout" && order.payment_url && order.checkout_started_at &&
+      Date.now() - new Date(order.checkout_started_at).getTime() < 30 * 60_000) {
+    return reply(200, { url: order.payment_url, order_id: order.id, reused: true });
+  }
 
   const { data: p } = await admin.from("profiles").select("full_name, email, phone").eq("id", who.user.id).maybeSingle();
   const docType = Number(cfg.doc_type) === 400 ? 400 : 320;

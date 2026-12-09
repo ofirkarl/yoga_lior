@@ -159,6 +159,8 @@ export const api = {
     return [{ id: "po1", user_id: "u3", full_name: "נועה ברק", phone: "0527654321", title: "כרטיסייה 10 כניסות", amount_ils: 650,
       created_at: new Date(Date.now() - 40 * 60_000).toISOString() }];
   },
+  async getPaymentIssues() { return []; },
+  async resolvePaymentIssue() { await wait(); },
   async confirmOrder() { await wait(); },
   async getWaitlistTiming() { await wait(); return { hold: 60, open: 30 }; },
   async setWaitlistTiming() { await wait(); },

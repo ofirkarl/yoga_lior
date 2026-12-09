@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { formatMoney, METHOD_LABEL, timeAgo } from "../lib/format";
-import type { PaymentMethod, PendingOrder } from "../lib/types";
+import type { PaymentIssue, PaymentMethod, PendingOrder } from "../lib/types";
 import { Sheet, useAsk, useToast } from "../components/ui";
 
 const METHODS: PaymentMethod[] = ["bit", "paybox", "cash", "transfer", "other"];
@@ -16,9 +16,29 @@ export function PendingOrders({ onChanged }: { onChanged?: () => void }) {
   const toast = useToast();
   const ask = useAsk();
 
+  const [issues, setIssues] = useState<PaymentIssue[]>([]);
   const load = useCallback(() => {
     api.getPendingOrders().then(setRows).catch(() => setRows([]));
+    api.getPaymentIssues().then(setIssues).catch(() => setIssues([]));
   }, []);
+
+  async function resolve(i: PaymentIssue) {
+    const ok = await ask({
+      title: "סימון כטופל",
+      message: i.issue === "duplicate_payment"
+        ? `${i.full_name}: תשלום שני על ${i.title}. אחרי שהפקת זיכוי במורנינג, אפשר לסמן כטופל.`
+        : `${i.full_name}: התשלום על ${i.title} התקבל, אבל הכרטיסייה לא נפתחה. אחרי שפתחת כרטיסייה ידנית (רישום תשלום בסכום 0) או זיכית, אפשר לסמן כטופל.`,
+      confirm: "סימון כטופל",
+    });
+    if (!ok) return;
+    try {
+      await api.resolvePaymentIssue(i);
+      toast("סומן כטופל.");
+      load();
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
   useEffect(load, [load]);
 
   async function confirm() {
@@ -48,9 +68,33 @@ export function PendingOrders({ onChanged }: { onChanged?: () => void }) {
     }
   }
 
-  if (!rows || rows.length === 0) return null;
+  const issueList = issues.length > 0 && (
+    <section aria-labelledby="pay-issues">
+      <div className="section-title"><h2 id="pay-issues">תשלומים שדורשים טיפול ({issues.length})</h2></div>
+      <ul className="card row-list">
+        {issues.map((i) => (
+          <li key={`${i.order_id}-${i.issue}-${i.detail ?? ""}`}>
+            <div className="row-head">
+              <strong>{i.full_name}</strong>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatMoney(i.amount_ils)}</span>
+            </div>
+            <p className="row-sub">
+              {i.title}, {timeAgo(i.at)}. {i.issue === "duplicate_payment" ? "שולם פעמיים: צריך זיכוי במורנינג." : "שולם, אבל הכרטיסייה לא נפתחה."}
+            </p>
+            <div className="slot-actions">
+              <button type="button" className="btn btn--sm btn--ghost" onClick={() => resolve(i)}>סימון כטופל</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+  if (!rows || rows.length === 0) return issueList || null;
 
   return (
+    <>
+    {issueList}
     <section aria-labelledby="orders">
       <div className="section-title"><h2 id="orders">ממתינות לתשלום ({rows.length})</h2></div>
       <ul className="card row-list">
@@ -103,5 +147,6 @@ export function PendingOrders({ onChanged }: { onChanged?: () => void }) {
         )}
       </Sheet>
     </section>
+    </>
   );
 }

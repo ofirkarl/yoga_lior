@@ -42,7 +42,7 @@ export function Migration({ members, onChanged }: { members: Member[]; onChanged
     setBusy(true);
     try {
       const r = await api.importBalances(good.map((g) => g.row));
-      toast(`נוספו ${r.inserted} יתרות. ${r.claimed ? `${r.claimed} נקשרו מיד לחשבונות שכבר באפליקציה.` : ""}`);
+      toast(`נוספו ${r.inserted} יתרות.${r.skipped ? ` ${r.skipped} כבר היו ברשימה ולא נוספו שוב.` : ""}${r.claimed ? ` ${r.claimed} נקשרו מיד לחשבונות שכבר באפליקציה.` : ""}`);
       setText("");
       await Promise.all([load(), onChanged()]);
     } catch (e) {

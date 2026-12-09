@@ -14,4 +14,4 @@ PSQL="psql -h $DIR -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f supabase/tests/supabase_shim.sql
 for f in supabase/migrations/*.sql; do $PSQL -f "$f"; done
 $PSQL -f supabase/seed.sql
-$PSQL -t -f supabase/tests/security_test.sql 2>&1 | sed 's/^psql:[^:]*:[0-9]*: //' | grep -E 'ok:|FAIL|ERROR|עברו' || true
+$PSQL -t -f supabase/tests/security_test.sql 2>&1 | sed 's/^psql:[^:]*:[0-9]*: //' | grep -E 'ok:|FAIL|ERROR|עברו'

@@ -65,7 +65,7 @@ export function ControlRoom({ name, go }: { name: string; go: (t: AdminTab) => v
   useEffect(() => {
     load();
     // רענון כל דקה, ובכל חזרה ללשונית
-    const t = window.setInterval(load, 60_000);
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
     const onVis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVis);
     return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", onVis); };

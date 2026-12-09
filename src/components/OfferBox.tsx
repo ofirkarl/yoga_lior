@@ -1,5 +1,5 @@
 // הצעה ממקום שהתפנה ברשימת ההמתנה: להירשם או לוותר.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { formatDeadline } from "../lib/format";
@@ -17,6 +17,15 @@ export function OfferBox(props: {
   const toast = useToast();
   const ask = useAsk();
   const late = new Date(props.cancelDeadline).getTime() < Date.now();
+
+  // כשזמן ההצעה נגמר בזמן שהמסך פתוח, טוענים מחדש במקום להציג כפתור שכבר לא יעבוד
+  const { expiresAt, onDone } = props;
+  useEffect(() => {
+    const ms = new Date(expiresAt).getTime() - Date.now() + 1000;
+    if (ms <= 0 || ms > 24 * 3600_000) return;
+    const t = window.setTimeout(onDone, ms);
+    return () => window.clearTimeout(t);
+  }, [expiresAt, onDone]);
 
   async function accept() {
     setBusy(true);

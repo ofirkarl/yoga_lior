@@ -11,7 +11,8 @@ create table auth.users (
   email              text,
   raw_user_meta_data jsonb not null default '{}',
   raw_app_meta_data  jsonb not null default '{}',
-  email_confirmed_at timestamptz
+  email_confirmed_at timestamptz,
+  encrypted_password text
 );
 
 create function auth.uid() returns uuid language sql stable as $$

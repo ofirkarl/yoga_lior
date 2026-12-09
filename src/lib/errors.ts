@@ -54,6 +54,9 @@ const MESSAGES: Record<string, string> = {
   balance_already_claimed: "היתרה הזו כבר שויכה.",
   bad_rows: "לא נמצאו שורות תקינות להעברה.",
   booking_not_found: "ההרשמה הזו כבר לא פעילה.",
+  duplicate_payment_recent: "התשלום הזה כבר נרשם לפני רגע. אם זה תשלום נוסף, אפשר לרשום אותו שוב בעוד דקה.",
+  profiles_phone_fmt: "מספר הטלפון לא נראה תקין. אפשר לכתוב ספרות, רווחים ומקף, למשל 050-1234567.",
+  profiles_name_len: "השם ארוך מדי. אפשר עד 80 תווים.",
 };
 
 export const GENERIC_ERROR = "משהו השתבש. אפשר לנסות שוב בעוד רגע.";

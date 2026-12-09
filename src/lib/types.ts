@@ -294,3 +294,17 @@ export interface OnlinePayments {
   /** 320 = חשבונית מס/קבלה (עוסק מורשה), 400 = קבלה (עוסק פטור) */
   docType: 320 | 400;
 }
+
+/** תשלום שדורש טיפול של ליאור (admin_payment_issues) */
+export interface PaymentIssue {
+  order_id: string;
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+  title: string;
+  amount_ils: number;
+  issue: "duplicate_payment" | "no_entitlement";
+  /** מזהה המסמך במורנינג (תשלום כפול) או סיבת הכישלון */
+  detail: string | null;
+  at: string;
+}

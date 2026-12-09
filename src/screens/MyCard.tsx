@@ -152,7 +152,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
   }
 
   async function placeOrder() {
-    if (!choosing) return;
+    if (!choosing || busy) return;
     setBusy(true);
     try {
       if (online) {
@@ -170,11 +170,16 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
     }
   }
 
+  // לחיצה אחת בלבד עד שעוברים לדף התשלום, כדי שלא ייפתחו שני דפי תשלום
+  const [paying, setPaying] = useState<string | null>(null);
   async function payNow(o: Order) {
+    if (paying) return;
+    setPaying(o.id);
     try {
       window.location.href = await api.startCheckout(o.product_id);
     } catch (e) {
       toast(errorMessage(e));
+      setPaying(null);
     }
   }
 
@@ -217,7 +222,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
       )}
 
       {payState === "waiting" && <p className="notice notice--info" role="status">התשלום עבר. מחכים לאישור, זה לוקח כמה שניות…</p>}
-      {payState === "paid" && <p className="notice notice--ok" role="status">התשלום התקבל והכרטיסייה פתוחה. קבלה נשלחה גם למייל.</p>}
+      {payState === "paid" && <p className="notice notice--ok" role="status">התשלום התקבל והכרטיסייה פתוחה.{profile.email ? " קבלה נשלחה גם למייל." : " את הקבלה אפשר לראות בהיסטוריה."}</p>}
       {payState === "slow" && <p className="notice notice--info" role="status">האישור מתעכב. אם התשלום ירד, הכרטיסייה תיפתח לבד בדקות הקרובות.</p>}
       {payState === "failed" && <p className="notice notice--error" role="alert">התשלום לא הושלם. אפשר לנסות שוב.</p>}
 
@@ -237,7 +242,9 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
           </ol>
           <div className="slot-actions">
             {online ? (
-              <button type="button" className="btn btn--sm btn--primary" onClick={() => payNow(o)}>לתשלום</button>
+              <button type="button" className="btn btn--sm btn--primary" onClick={() => payNow(o)} disabled={!!paying}>
+                {paying === o.id ? "פותחים את דף התשלום…" : "לתשלום"}
+              </button>
             ) : phoneForPay ? (
               <a className="btn btn--sm btn--primary" href={whatsappLink(phoneForPay, payText(o))} target="_blank" rel="noopener noreferrer">
                 תיאום תשלום בוואטסאפ
@@ -293,7 +300,7 @@ export function MyCard({ profile, refreshKey, onProfileSaved, onChanged, onUpdat
             {past.map((e) => (
               <li key={e.id} className="row-head">
                 <span>{e.title}<span className="row-sub" style={{ display: "block" }}>עד {formatDate(e.valid_until)}</span></span>
-                <span className="row-sub">{e.status === "used_up" ? "נוצלה" : "פג תוקף"}</span>
+                <span className="row-sub">{e.status === "used_up" ? "נוצלה" : e.status === "cancelled" ? "בוטלה" : "פג תוקף"}</span>
               </li>
             ))}
           </ul>

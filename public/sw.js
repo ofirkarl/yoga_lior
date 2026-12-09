@@ -31,8 +31,15 @@ self.addEventListener("notificationclick", (event) => {
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const w of wins) {
         if (new URL(w.url).origin === self.location.origin) {
-          await w.focus();
-          return w.navigate(url);
+          // navigate עובד רק על חלון שה-service worker שולט בו; אחרת פותחים חלון חדש
+          try {
+            await w.focus();
+            const done = await w.navigate(url);
+            if (done) return done;
+          } catch {
+            /* ממשיכים לפתיחת חלון */
+          }
+          break;
         }
       }
       return self.clients.openWindow(url);

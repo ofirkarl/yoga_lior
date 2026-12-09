@@ -76,7 +76,10 @@ export function WaitlistSettings() {
   async function save() {
     setBusy(true);
     try {
-      await api.setWaitlistTiming(hold!, open!);
+      if (hold !== saved?.hold || open !== saved?.open) {
+        await api.setWaitlistTiming(hold!, open!);
+        setSaved({ hold: hold!, open: open! });
+      }
       if (notifyDirty) {
         const full = Object.fromEntries(NOTIFY_KEYS.map(({ key }) => [key, notify[key] !== false]));
         await api.setNotifyPrefs(full);
@@ -98,7 +101,6 @@ export function WaitlistSettings() {
         await api.setOnlinePayments(pay);
         setSavedPay(pay);
       }
-      setSaved({ hold: hold!, open: open! });
       toast("ההגדרות נשמרו.");
     } catch (e) {
       toast(errorMessage(e));
