@@ -1,5 +1,17 @@
--- שחזור למצב שלפני 0023. להריץ רק אם 0023 גרמה לתקלה. לא נוגע בנתונים.
--- הפונקציות שהוחלפו במלואן חוזרות לנוסח המקורי (0001, 0004, 0013); השאר מוחזרות בהחלפת טקסט הפוכה.
+-- =====================================================================
+-- 0032: עמידות, מצבי קצה ופעולות כפולות (ביקורת 29.11, שלב 2)
+--
+--   1. סדר נעילות אחיד: קודם השיעור, אחר כך ההרשמה. כך אישור הצעה, ויתור או ביטול
+--      לא נתקעים (deadlock) מול המשימה שמעדכנת את רשימות ההמתנה כל 2 דקות.
+--   2. שתי הרשמות במקביל של אותו מתאמן עם הכניסה האחרונה: השנייה מחכה לראשונה
+--      ומקבלת "אין כרטיסייה" ברורה, במקום שגיאת מסד נתונים.
+--   3. רישום תשלום ידני: לחיצה כפולה לא פותחת שתי כרטיסיות.
+--   4. חסימת מתאמן מבטלת את ההרשמות העתידיות שלו (עם החזר), והמקום עובר לבא בתור.
+--   5. מחיקת מתאמן: המקומות שהתפנו עוברים לבא בתור מיד, לא אחרי 2 דקות.
+--   6. ייבוא יתרות מארבוקס: שורה שכבר יובאה לא נכנסת פעמיים.
+--   7. כללי הקיום: שינוי המינימום הכללי לא דורס מינימום של סדנאות.
+-- אין שינוי בנתונים קיימים. שחזור: supabase/rollback/0032_resilience_down.sql
+-- =====================================================================
 
 do $$
 declare
@@ -50,58 +62,97 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname = r.fn;
     if v_def is null then raise exception 'function % not found', r.fn; end if;
-    v_new := replace(v_def, r.new_text, r.old_text);
-    if v_new = v_def then raise exception 'rollback patch for % did not match', r.fn; end if;
+    v_new := replace(v_def, r.old_text, r.new_text);
+    if v_new = v_def then raise exception 'patch for % did not match', r.fn; end if;
     execute v_new;
   end loop;
 end $$;
 
+-- ---------------------------------------------------------------------
+-- 4. חסימה מבטלת הרשמות עתידיות. cancel_booking רצה כאן בשם המנהלת, ולכן
+--    הכניסה חוזרת לכרטיסייה והמקום עובר לבא בתור.
+-- ---------------------------------------------------------------------
 create or replace function admin_set_member_status(p_user uuid, p_status user_status) returns void
 language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_n  int := 0;
 begin
   perform require_admin();
   update profiles
   set status = p_status,
       approved_at = case when p_status = 'active' and approved_at is null then now() else approved_at end
   where id = p_user;
-  perform log_action('set_member_status', p_user, jsonb_build_object('status', p_status));
+  if p_status = 'blocked' then
+    for v_id in
+      select b.id from bookings b join class_sessions s on s.id = b.session_id
+      where b.user_id = p_user and b.status in ('booked', 'waitlist')
+        and s.status = 'scheduled' and s.starts_at > now()
+      order by s.starts_at
+    loop
+      perform cancel_booking(v_id);
+      v_n := v_n + 1;
+    end loop;
+  end if;
+  perform log_action('set_member_status', p_user, jsonb_build_object('status', p_status, 'cancelled_bookings', v_n));
 end;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 6. ייבוא יתרות: שורה זהה (שם, אימייל, טלפון, כניסות, תוקף) שכבר קיימת מדולגת
+-- ---------------------------------------------------------------------
 create or replace function admin_import_balances(p_rows jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_row      jsonb;
   v_inserted int := 0;
+  v_skipped  int := 0;
   v_claimed  int := 0;
   v_user     uuid;
+  v_name     text;
+  v_email    text;
+  v_phone    text;
+  v_entries  int;
+  v_until    date;
 begin
   perform require_admin();
   if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 or jsonb_array_length(p_rows) > 500 then
     raise exception 'bad_rows';
   end if;
   for v_row in select * from jsonb_array_elements(p_rows) loop
+    v_name    := trim(v_row ->> 'full_name');
+    v_email   := nullif(lower(trim(coalesce(v_row ->> 'email', ''))), '');
+    v_phone   := nullif(trim(coalesce(v_row ->> 'phone', '')), '');
+    v_entries := (v_row ->> 'entries_left')::int;
+    v_until   := (v_row ->> 'valid_until')::date;
+    if exists (
+      select 1 from imported_balances b
+      where lower(b.full_name) = lower(v_name) and b.email is not distinct from v_email
+        and norm_phone(b.phone) is not distinct from norm_phone(v_phone)
+        and b.entries_left = v_entries and b.valid_until = v_until
+    ) then
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
     insert into imported_balances (full_name, email, phone, entries_left, valid_until, mode, note)
-    values (
-      trim(v_row ->> 'full_name'),
-      nullif(lower(trim(coalesce(v_row ->> 'email', ''))), ''),
-      nullif(trim(coalesce(v_row ->> 'phone', '')), ''),
-      (v_row ->> 'entries_left')::int,
-      (v_row ->> 'valid_until')::date,
-      coalesce((v_row ->> 'mode')::attend_mode, 'studio'),
-      nullif(trim(coalesce(v_row ->> 'note', '')), '')
-    );
+    values (v_name, v_email, v_phone, v_entries, v_until,
+            coalesce((v_row ->> 'mode')::attend_mode, 'studio'),
+            nullif(trim(coalesce(v_row ->> 'note', '')), ''));
     v_inserted := v_inserted + 1;
   end loop;
-  -- מתאמנות שכבר פעילות באפליקציה מקבלות את היתרה מיד
+  -- מתאמנים שכבר פעילים באפליקציה מקבלים את היתרה מיד
   for v_user in select id from profiles where status = 'active' and role = 'trainee' loop
     v_claimed := v_claimed + auto_claim_balances(v_user);
   end loop;
-  perform log_action('import_balances', null, jsonb_build_object('inserted', v_inserted, 'claimed', v_claimed));
-  return jsonb_build_object('inserted', v_inserted, 'claimed', v_claimed);
+  perform log_action('import_balances', null, jsonb_build_object('inserted', v_inserted, 'skipped', v_skipped, 'claimed', v_claimed));
+  return jsonb_build_object('inserted', v_inserted, 'skipped', v_skipped, 'claimed', v_claimed);
 end;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 7. כללי הקיום: המינימום הכללי חל על שיעורים רגילים בלבד. סדנה שומרת את
+--    המינימום שנקבע לה. מועד הביטול מחושב מחדש לכל השיעורים, כמו קודם.
+-- ---------------------------------------------------------------------
 create or replace function admin_set_class_rules(p_auto boolean, p_min int, p_morning_time time, p_evening_hours int)
 returns void
 language plpgsql security definer set search_path = public as $$
@@ -116,7 +167,7 @@ begin
   where id;
   update class_templates set min_participants = least(p_min, max_participants) where true;
   update class_sessions
-  set min_participants = least(p_min, max_participants),
+  set min_participants = case when kind = 'regular' then least(p_min, max_participants) else min_participants end,
       cancel_deadline = case when compute_cancel_deadline(starts_at) > now()
                              then compute_cancel_deadline(starts_at) else cancel_deadline end
   where status = 'scheduled' and kind <> 'private' and cancel_deadline > now();

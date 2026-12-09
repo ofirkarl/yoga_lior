@@ -1,5 +1,5 @@
--- שחזור למצב שלפני 0022, כפי שנשמר מ-Production ב-29.11.2026 לפני ההחלה.
--- להריץ רק אם 0022 גרמה לתקלה. לא מוחק נתונים: העמודות needs_attention ו-attention_resolved_at
+-- שחזור למצב שלפני 0031, כפי שנשמר מ-Production ב-29.11.2026 לפני ההחלה.
+-- להריץ רק אם 0031 גרמה לתקלה. לא מוחק נתונים: העמודות needs_attention ו-attention_resolved_at
 -- נשארות (לא מזיקות), ותקלות תשלום שנרשמו נשארות ב-audit_log.
 
 drop trigger if exists on_auth_password_changed on auth.users;
