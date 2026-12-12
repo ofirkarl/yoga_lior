@@ -13,7 +13,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // כל הטבלאות שמחזיקות מידע של הסטודיו. סודות (Vault) ומנויי התראות לא נכללים.
 const TABLES = [
   "settings", "profiles", "health_declarations", "products", "payments", "entitlements",
-  "class_templates", "class_sessions", "session_private", "bookings", "orders", "imported_balances",
+  "class_templates", "class_sessions", "session_private", "bookings", "orders", "workshops", "imported_balances",
   "admin_allowlist", "audit_log",
 ] as const;
 const PAGE = 1000;
