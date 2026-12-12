@@ -21,7 +21,11 @@ import {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const APP_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app";
+// כתובות האפליקציה (APP_ORIGIN, מופרדות בפסיקים). הראשונה היא הראשית; השאר מאפשרות מעבר בין דומיינים.
+const APP_ORIGINS = (Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app")
+  .split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+const APP_ORIGIN = APP_ORIGINS[0];
+const allowedOrigin = (o: string | null): string | null => (o && APP_ORIGINS.includes(o) ? o : null);
 const API_ID = Deno.env.get("MORNING_API_ID") ?? "";
 const API_SECRET = Deno.env.get("MORNING_API_SECRET") ?? "";
 const ENV: MorningEnv = Deno.env.get("MORNING_ENV") === "sandbox" ? "sandbox" : "production";
@@ -110,6 +114,13 @@ async function emailDocument(docId: string, email: string): Promise<boolean> {
 // ---------- השרת ----------
 
 Deno.serve(async (req) => {
+  // הכותרת נקבעת לפי המקור של הבקשה, כדי ששתי הכתובות יעבדו בזמן מעבר דומיין
+  const res = await handle(req);
+  res.headers.set("Access-Control-Allow-Origin", allowedOrigin(req.headers.get("Origin")) ?? APP_ORIGIN);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
@@ -263,7 +274,7 @@ Deno.serve(async (req) => {
       docType,
       pluginId: await pluginId(docType),
       client: { name: p?.full_name ?? "", email: p?.email ?? null, phone: p?.phone ?? null },
-      appOrigin: APP_ORIGIN,
+      appOrigin: allowedOrigin(req.headers.get("Origin")) ?? APP_ORIGIN,
       notifyUrl: `${SUPABASE_URL}/functions/v1/morning?token=${cfg.webhook_token}`,
     });
     const { data } = await morning("/payments/form", { method: "POST", body: form });
@@ -281,4 +292,4 @@ Deno.serve(async (req) => {
     if (msg.includes("no_payment_plugin")) return reply(502, { error: "no_payment_plugin" });
     return reply(502, { error: "payment_page_failed" });
   }
-});
+}

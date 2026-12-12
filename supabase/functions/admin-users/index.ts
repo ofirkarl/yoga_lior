@@ -26,12 +26,16 @@ import {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-// כתובת האפליקציה. בקשות מכל מקור אחר נדחות.
-const APP_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app";
+// כתובות האפליקציה (APP_ORIGIN, מופרדות בפסיקים). הראשונה היא הראשית; השאר מאפשרות מעבר בין דומיינים.
+// בקשות מכל מקור אחר נדחות.
+const APP_ORIGINS = (Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app")
+  .split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+const APP_ORIGIN = APP_ORIGINS[0];
+const allowedOrigin = (o: string | null): string | null => (o && APP_ORIGINS.includes(o) ? o : null);
 
 function cors(origin: string | null): HeadersInit {
   return {
-    "Access-Control-Allow-Origin": origin && origin === APP_ORIGIN ? origin : APP_ORIGIN,
+    "Access-Control-Allow-Origin": allowedOrigin(origin) ?? APP_ORIGIN,
     "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
@@ -49,7 +53,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
   if (req.method !== "POST") return reply(origin, 405, { error: "method_not_allowed" });
-  if (APP_ORIGIN && origin && origin !== APP_ORIGIN) return reply(origin, 403, { error: "bad_origin" });
+  if (origin && !allowedOrigin(origin)) return reply(origin, 403, { error: "bad_origin" });
 
   const auth = req.headers.get("Authorization");
   if (!auth?.startsWith("Bearer ")) return reply(origin, 401, { error: "not_signed_in" });

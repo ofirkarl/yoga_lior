@@ -29,7 +29,11 @@ import { sendPush, type Vapid } from "./webpush.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const APP_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app";
+// כתובות האפליקציה (APP_ORIGIN, מופרדות בפסיקים). הראשונה היא הראשית; השאר מאפשרות מעבר בין דומיינים.
+const APP_ORIGINS = (Deno.env.get("APP_ORIGIN") ?? "https://yoga-lior.vercel.app")
+  .split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+const APP_ORIGIN = APP_ORIGINS[0];
+const allowedOrigin = (o: string | null): string | null => (o && APP_ORIGINS.includes(o) ? o : null);
 
 const cors = {
   "Access-Control-Allow-Origin": APP_ORIGIN,
@@ -70,6 +74,13 @@ function whenText(iso: string): string {
 interface Sub { id: string; user_id: string; endpoint: string; p256dh: string; auth: string }
 
 Deno.serve(async (req) => {
+  // הכותרת נקבעת לפי המקור של הבקשה, כדי ששתי הכתובות יעבדו בזמן מעבר דומיין
+  const res = await handle(req);
+  res.headers.set("Access-Control-Allow-Origin", allowedOrigin(req.headers.get("Origin")) ?? APP_ORIGIN);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
@@ -356,4 +367,4 @@ Deno.serve(async (req) => {
   if (ok.length) await admin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).in("id", ok);
 
   return reply(200, { sent: ok.length, removed: gone.length, devices: subs.length });
-});
+}

@@ -1,6 +1,7 @@
 import { useToast } from "../components/ui";
 
-const APP_URL = "https://yoga-lior.vercel.app";
+// הכתובת שממנה המנהלת עובדת, כך שאחרי מעבר דומיין נשלחת הכתובת החדשה
+const APP_URL = typeof window !== "undefined" ? window.location.origin : "https://yoga-lior.vercel.app";
 
 function message(kind: "new" | "reset", name: string, username: string, password: string): string {
   const first = name.trim().split(/\s+/)[0] || "";
